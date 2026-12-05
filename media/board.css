@@ -10,6 +10,10 @@
   --rule: color-mix(in srgb, var(--vscode-foreground) 20%, transparent);
   /* Only high-contrast themes define this; elsewhere no outline. */
   --edge: var(--vscode-contrastBorder, transparent);
+  /* Drag/selection accent. The terminal magenta is Dracula's pink (#ff79c6);
+     other themes get their own magenta, and themes without it fall back to
+     the focus colour. */
+  --accent: var(--vscode-terminal-ansiMagenta, var(--vscode-focusBorder));
   /* Inputs: derived (not --vscode-input-background, which can equal the page
      background) plus a real border, because inputs are controls. */
   --field-bg: color-mix(in srgb, var(--vscode-foreground) 10%, var(--vscode-editor-background));
@@ -87,7 +91,7 @@ button, input, textarea { font: inherit; color: inherit; }
 }
 .column.drop-target {
   background: var(--vscode-list-dropBackground, var(--column-bg));
-  box-shadow: inset 0 0 0 1px var(--vscode-focusBorder);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 .column-head {
   display: flex; align-items: center; gap: 8px;
@@ -106,7 +110,7 @@ button, input, textarea { font: inherit; color: inherit; }
   padding: 2px 7px; color: var(--vscode-icon-foreground, inherit);
 }
 .icon-btn:hover { background: var(--vscode-toolbar-hoverBackground); }
-.cards { flex: 1; overflow-y: auto; padding: 0 8px 8px; display: flex; flex-direction: column; gap: 8px; min-height: 40px; }
+.cards { flex: 1; overflow-y: auto; padding: 6px 8px 8px; display: flex; flex-direction: column; gap: 8px; min-height: 40px; }
 
 .card {
   background: var(--card-bg);
@@ -121,8 +125,19 @@ button, input, textarea { font: inherit; color: inherit; }
   border-color: var(--vscode-contrastActiveBorder, var(--edge));
 }
 .card.dragging { opacity: 0.4; }
-.card.drop-before { box-shadow: 0 -3px 0 0 var(--vscode-focusBorder); }
-.card-title { word-break: break-word; }
+.card { position: relative; }
+.card.drop-before::before {
+  content: ''; position: absolute; left: 0; right: 0; top: -6px; height: 3px; border-radius: 2px;
+  background: var(--accent);
+}
+.cards.drop-end::after {
+  content: ''; display: block; flex: none; height: 3px; border-radius: 2px;
+  background: var(--accent);
+}
+.card-title {
+  word-break: break-word;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
 .card-meta {
   display: flex; gap: 8px; margin-top: 4px;
   color: var(--vscode-descriptionForeground); font-size: 0.85em;
@@ -245,4 +260,19 @@ button, input, textarea { font: inherit; color: inherit; }
   .column, .card { border-color: CanvasText; }
   .column[data-status="done"] .card-title { color: inherit; }
   .dot { forced-color-adjust: none; }
+}
+
+/* ---- card polish, keyboard (card 45) ---- */
+.card-meta { flex-wrap: wrap; align-items: center; }
+.tag {
+  background: color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
+  border-radius: 8px; padding: 0 7px; font-size: 0.95em;
+}
+.card.selected {
+  background: var(--vscode-list-inactiveSelectionBackground, var(--vscode-list-hoverBackground, var(--card-bg)));
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }

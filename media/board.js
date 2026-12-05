@@ -22,6 +22,11 @@
   }
   const post = (msg) => vscode.postMessage(msg);
 
+  // Screen-reader announcements (e.g. after a keyboard move).
+  const live = h('div', { class: 'sr-only', 'aria-live': 'polite', role: 'status' });
+  document.body.append(live);
+  const announce = (text) => { live.textContent = ''; setTimeout(() => { live.textContent = text; }, 50); };
+
   /** "just now", "5 min ago", "3 h ago", "2 d ago", else a short date. */
   function relTime(iso) {
     const secs = (Date.now() - new Date(iso).getTime()) / 1000;
@@ -218,17 +223,49 @@
 
   function card(task) {
     return h('article', {
-      class: 'card', tabindex: 0, draggable: 'true', 'data-id': task.id,
+      class: task.id === openId ? 'card selected' : 'card',
+      role: 'button', tabindex: 0, draggable: 'true', 'data-id': task.id,
       onclick: () => openTask(task.id),
-      onkeydown: (e) => { if (e.key === 'Enter') openTask(task.id); },
+      onkeydown: (e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTask(task.id); }
+        else if (e.altKey && e.key.startsWith('Arrow')) { e.preventDefault(); keyboardMove(e.currentTarget, e.key); }
+      },
     },
       h('div', { class: 'card-title' }, task.title),
       h('div', { class: 'card-meta' },
         h('span', { class: 'id' }, '#' + task.id),
-        task.comments > 0 && h('span', {}, '💬 ' + task.comments),
-        ...task.tags.map((t) => h('span', {}, t)),
+        task.comments > 0 && h('span', {}, task.comments + (task.comments === 1 ? ' comment' : ' comments')),
+        ...task.tags.map((t) => h('span', { class: 'tag' }, t)),
       ),
     );
+  }
+
+  /** Alt+Up/Down reorders within the column, Alt+Left/Right moves to the next column. */
+  function keyboardMove(cardEl, key) {
+    const id = Number(cardEl.dataset.id);
+    const col = cardEl.closest('.column');
+    const status = col.dataset.status;
+    const ids = [...col.querySelectorAll('.card')].map((el) => Number(el.dataset.id));
+    const idx = ids.indexOf(id);
+    const statuses = state.board.statuses;
+    let msg;
+    if (key === 'ArrowUp' && idx > 0) {
+      msg = { type: 'move', id, status, before: ids[idx - 1] };
+      announce('Moved up, position ' + idx + ' of ' + ids.length);
+    } else if (key === 'ArrowDown' && idx < ids.length - 1) {
+      msg = { type: 'move', id, status };
+      if (idx + 2 < ids.length) msg.before = ids[idx + 2];
+      announce('Moved down, position ' + (idx + 2) + ' of ' + ids.length);
+    } else if (key === 'ArrowLeft' || key === 'ArrowRight') {
+      const next = statuses[statuses.indexOf(status) + (key === 'ArrowLeft' ? -1 : 1)];
+      if (!next) return;
+      msg = { type: 'move', id, status: next };
+      announce('Moved to ' + next);
+    }
+    if (!msg) return;
+    returnFocusId = id; // the board is rebuilt after the move: refocus this card
+    post(msg);
   }
 
   // ---- detail drawer ----
@@ -407,8 +444,8 @@
   }
 
   function clearMarks() {
-    for (const el of app.querySelectorAll('.drop-target, .drop-before')) {
-      el.classList.remove('drop-target', 'drop-before');
+    for (const el of app.querySelectorAll('.drop-target, .drop-before, .drop-end')) {
+      el.classList.remove('drop-target', 'drop-before', 'drop-end');
     }
   }
 
@@ -444,6 +481,7 @@
         const before = window.KanzoDrop.pickBefore(cards, e.clientY, dragId);
         const target = cards.find((c) => c.id === before);
         if (target) target.el.classList.add('drop-before');
+        else col.querySelector('.cards')?.classList.add('drop-end');
       });
       col.addEventListener('dragleave', (e) => {
         if (!col.contains(e.relatedTarget)) clearMarks();
