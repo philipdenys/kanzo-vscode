@@ -21,7 +21,7 @@ if (dry) process.exit(0);
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 mkdirSync('dist-release', { recursive: true });
-run(`npx vsce package --no-dependencies -o dist-release/kanzo-vscode-${version}.vsix`);
+run(`npx vsce package --no-dependencies --no-rewrite-relative-links -o dist-release/kanzo-vscode-${version}.vsix`);
 
 // Latest changelog section = text between the first two "## " headings.
 const log = readFileSync('CHANGELOG.md', 'utf8');
