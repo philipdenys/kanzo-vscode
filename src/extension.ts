@@ -18,7 +18,7 @@ export function activate(context: vscode.ExtensionContext): void {
   // ---- project resolution ----
 
   /** Saved choice > kanzo.defaultProject > workspace folder name > ask. */
-  async function chooseProject(interactive: boolean): Promise<string | undefined> {
+  async function chooseProject(interactive: boolean, quiet = false): Promise<string | undefined> {
     const projects = await client.listProjects();
     const slugs = new Set(projects.map((p) => p.slug));
     const candidates = [
@@ -30,6 +30,7 @@ export function activate(context: vscode.ExtensionContext): void {
       const hit = candidates.find((c) => c && slugs.has(c));
       if (hit) return hit;
       if (projects.length === 1) return projects[0].slug;
+      if (quiet) return undefined; // background resolution never opens a picker
     }
     return pickProject(projects, store.getProject());
   }
@@ -90,7 +91,8 @@ export function activate(context: vscode.ExtensionContext): void {
     if (resolving || declined || store.getProject()) return;
     resolving = true;
     try {
-      const slug = await chooseProject(false);
+      // Without an open board nobody is looking: resolve quietly, no picker.
+      const slug = await chooseProject(false, !BoardPanel.isOpen());
       if (!slug) { declined = true; return; }
       await context.workspaceState.update(PROJECT_KEY, slug);
       await store.setProject(slug);
@@ -141,6 +143,21 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     }) },
   );
+
+  // Start counting in the background so the status bar is useful from startup.
+  // Failures only flip the status item to offline: no popups, no picker.
+  void (async () => {
+    try {
+      const slug = await chooseProject(false, true);
+      if (slug) {
+        await context.workspaceState.update(PROJECT_KEY, slug);
+        await store.setProject(slug);
+      }
+    } catch (err) {
+      store.reportError(err);
+    }
+    store.startPolling(Math.max(500, config().get<number>('pollIntervalMs', 2000)));
+  })();
 
   // A new URL needs a new client; simplest reliable path is a window reload.
   context.subscriptions.push(

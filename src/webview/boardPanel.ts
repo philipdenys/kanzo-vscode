@@ -13,6 +13,10 @@ export interface PanelHooks {
 export class BoardPanel {
   private static current: BoardPanel | undefined;
 
+  static isOpen(): boolean {
+    return BoardPanel.current !== undefined;
+  }
+
   static show(extensionUri: vscode.Uri, store: BoardStore, hooks: PanelHooks): void {
     if (BoardPanel.current) {
       BoardPanel.current.panel.reveal();
