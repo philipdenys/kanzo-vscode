@@ -27,6 +27,11 @@
   document.body.append(live);
   const announce = (text) => { live.textContent = ''; setTimeout(() => { live.textContent = text; }, 50); };
 
+  /** "localhost:4242" from "http://localhost:4242/". */
+  function hostOf(url) {
+    try { return new URL(url).host; } catch { return url; }
+  }
+
   /** "just now", "5 min ago", "3 h ago", "2 d ago", else a short date. */
   function relTime(iso) {
     const secs = (Date.now() - new Date(iso).getTime()) / 1000;
@@ -173,6 +178,10 @@
       h('h1', {}, state.project),
       toast && openId === null && h('span', { class: 'toast', role: 'alert' }, toast),
       h('span', { class: 'spacer' }),
+      h('button', {
+        class: 'btn quiet', title: state.url + ' (click to change the Kanzo URL)', 'aria-label': 'Kanzo server ' + state.url + ', change URL',
+        onclick: () => post({ type: 'openSettings' }),
+      }, hostOf(state.url)),
       h('button', { class: 'btn', onclick: () => post({ type: 'selectProject' }) }, 'Switch project'),
       h('button', { class: 'btn', onclick: () => post({ type: 'retry' }) }, 'Refresh'),
     );

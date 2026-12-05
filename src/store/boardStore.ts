@@ -4,7 +4,7 @@ import type { BoardResponse, Comment, MoveTaskBody, Task, TaskDetailResponse, Up
 export type BoardState =
   | { kind: 'idle' }
   | { kind: 'loading'; project: string }
-  | { kind: 'ready'; project: string; board: BoardResponse }
+  | { kind: 'ready'; project: string; board: BoardResponse; url: string }
   | { kind: 'unreachable'; project: string | undefined; url: string }
   | { kind: 'error'; project: string | undefined; message: string };
 
@@ -143,7 +143,7 @@ export class BoardStore {
       const board = await this.client.getBoard(project);
       if (this.project !== project) return; // project switched meanwhile
       this.lastChanges = board.changes;
-      this.set({ kind: 'ready', project, board });
+      this.set({ kind: 'ready', project, board, url: this.baseUrl });
     } catch (err) {
       this.fail(err);
     }

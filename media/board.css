@@ -290,3 +290,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .guide .cmd code { flex: 1; min-width: 0; word-break: break-all; }
 .guide a { color: var(--vscode-textLink-foreground); }
 .center .actions { display: flex; gap: 8px; }
+
+/* ---- header server button (card 53) ---- */
+.btn.quiet { background: none; color: var(--vscode-descriptionForeground); }
+.btn.quiet:hover { background: var(--vscode-toolbar-hoverBackground); color: var(--vscode-foreground); }
