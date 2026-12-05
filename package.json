@@ -2,7 +2,7 @@
   "name": "kanzo-vscode",
   "displayName": "Kanzo Board",
   "description": "A simplified cards board for a local Kanzo server, inside VS Code.",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "publisher": "local",
   "license": "MIT",
   "engines": {
