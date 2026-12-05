@@ -183,6 +183,20 @@
     render(true);
   }
 
+  /** Update Save/Comment buttons while typing, without re-rendering (keeps focus). */
+  function syncButtons() {
+    if (!detail) return;
+    const save = document.getElementById('b-save');
+    if (save) {
+      const dirty = edit.title !== detail.task.title || edit.description !== detail.task.description;
+      save.disabled = !dirty;
+      save.textContent = dirty ? 'Save' : 'Saved';
+      save.className = dirty ? 'btn primary' : 'btn';
+    }
+    const comment = document.getElementById('b-comment');
+    if (comment) comment.disabled = !edit.comment.trim();
+  }
+
   function closeDrawer() {
     openId = null;
     detail = null;
@@ -221,27 +235,27 @@
       h('label', { for: 'f-title' }, 'Title'),
       h('input', {
         id: 'f-title', class: 'field', type: 'text', maxlength: 500, 'data-field': 'title', value: edit.title,
-        oninput: (e) => { edit.title = e.target.value; },
+        oninput: (e) => { edit.title = e.target.value; syncButtons(); },
         onkeydown: (e) => { if (e.key === 'Enter') saveTask(); },
       }),
       h('label', { for: 'f-desc' }, 'Description'),
       h('textarea', {
         id: 'f-desc', class: 'field', 'data-field': 'description',
-        oninput: (e) => { edit.description = e.target.value; },
+        oninput: (e) => { edit.description = e.target.value; syncButtons(); },
       }, edit.description),
-      h('div', {}, h('button', { class: 'btn primary', onclick: saveTask }, dirty ? 'Save' : 'Saved')),
-      h('h2', { style: 'font-size:1em;margin:8px 0 0' }, 'Comments (' + detail.comments.length + ')'),
+      h('div', { class: 'actions' }, h('button', { id: 'b-save', class: dirty ? 'btn primary' : 'btn', disabled: !dirty, onclick: saveTask }, dirty ? 'Save' : 'Saved')),
+      h('h2', { class: 'section-title' }, 'Comments (' + detail.comments.length + ')'),
       h('div', { class: 'comments' }, detail.comments.map((c) =>
         h('div', { class: 'comment' },
           h('div', { class: 'who' }, c.author + ' · ' + new Date(c.created_at).toLocaleString()),
           h('div', { class: 'text' }, c.body)))),
       h('label', { for: 'f-comment' }, 'Add a comment (Ctrl/Cmd+Enter to send)'),
       h('textarea', {
-        id: 'f-comment', class: 'field', 'data-field': 'comment', style: 'min-height:70px',
-        oninput: (e) => { edit.comment = e.target.value; },
+        id: 'f-comment', class: 'field small', 'data-field': 'comment', rows: 3,
+        oninput: (e) => { edit.comment = e.target.value; syncButtons(); },
         onkeydown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendComment(); } },
       }, edit.comment),
-      h('div', {}, h('button', { class: 'btn', onclick: sendComment }, 'Comment')),
+      h('div', { class: 'actions' }, h('button', { id: 'b-comment', class: 'btn primary', disabled: !edit.comment.trim(), onclick: sendComment }, 'Comment')),
     )];
   }
 

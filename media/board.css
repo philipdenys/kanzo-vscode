@@ -145,3 +145,15 @@ button, input, textarea { font: inherit; color: inherit; }
 .comment .who { color: var(--vscode-descriptionForeground); font-size: 0.85em; }
 .comment .text { white-space: pre-wrap; word-break: break-word; }
 .id { color: var(--vscode-descriptionForeground); }
+
+/* ---- drawer polish ---- */
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn:disabled:hover { background: var(--vscode-button-secondaryBackground); }
+.btn.primary:disabled:hover { background: var(--vscode-button-background); }
+.drawer { gap: 8px; }
+.drawer .section-title { font-size: 1.05em; font-weight: 600; margin: 18px 0 2px; }
+.drawer label { margin-top: 6px; }
+.drawer textarea.field.small { min-height: 0; height: auto; }
+.drawer .actions { display: flex; gap: 8px; }
+.comments { gap: 8px; margin-bottom: 4px; }
+.comment { border: 1px solid var(--vscode-panel-border); }
