@@ -125,4 +125,17 @@ describe('BoardStore', () => {
     await store.createTask('t');
     expect(client.createTask).toHaveBeenCalledWith({ project: 'p', title: 't' });
   });
+
+  it('setServer repoints the client and drops the project', async () => {
+    const setBaseUrl = vi.fn();
+    const client = fakeClient({ setBaseUrl });
+    const store = new BoardStore(client, 'http://old');
+    await store.setProject('p');
+    store.setServer('http://new');
+    expect(setBaseUrl).toHaveBeenCalledWith('http://new');
+    expect(store.getProject()).toBeUndefined();
+    expect(store.getState().kind).toBe('idle');
+    await store.setProject('p');
+    expect(store.getState()).toMatchObject({ kind: 'ready', url: 'http://new' });
+  });
 });

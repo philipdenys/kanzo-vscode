@@ -27,7 +27,7 @@ export class BoardStore {
 
   constructor(
     private client: KanzoClient,
-    private readonly baseUrl: string,
+    private baseUrl: string,
   ) {}
 
   getState(): BoardState {
@@ -43,6 +43,16 @@ export class BoardStore {
     this.listeners.add(listener);
     listener(this.state);
     return () => this.listeners.delete(listener);
+  }
+
+  /** Switch to another server. The old project may not exist there, so start clean. */
+  setServer(url: string): void {
+    this.client.setBaseUrl(url);
+    this.baseUrl = url;
+    this.project = undefined;
+    this.lastChanges = undefined;
+    this.refreshing = undefined;
+    this.set({ kind: 'idle' });
   }
 
   async setProject(slug: string): Promise<void> {

@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { KanzoApiError, KanzoClient, KanzoUnreachableError } from './api/client';
 import { BoardStore } from './store/boardStore';
 import { BoardPanel } from './webview/boardPanel';
+import { normalizeUrl } from './api/url';
 import type { Project, Task } from './api/types';
 import { maybeShowFirstRunHelp, showGetStarted } from './onboarding';
 import { StatusNode, TaskNode, TaskTreeProvider, statusDecorations } from './views/taskTree';
@@ -12,8 +13,7 @@ const PROJECT_KEY = 'kanzo.project';
 
 export function activate(context: vscode.ExtensionContext): void {
   const config = () => vscode.workspace.getConfiguration('kanzo');
-  // A blank setting would give requests with no host: fall back to the default.
-  const url = (config().get<string>('url') ?? '').trim() || 'http://localhost:4242';
+  let url = normalizeUrl(config().get<string>('url'));
   const client = new KanzoClient(url);
   const store = new BoardStore(client, url);
   context.subscriptions.push({ dispose: () => store.dispose() });
@@ -271,7 +271,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   // Start counting in the background so the status bar is useful from startup.
   // Failures only flip the status item to offline: no popups, no picker.
-  void (async () => {
+  async function connect(): Promise<void> {
     try {
       const slug = await chooseProject(false, true);
       if (slug) {
@@ -282,15 +282,29 @@ export function activate(context: vscode.ExtensionContext): void {
       store.reportError(err);
     }
     store.startPolling(Math.max(500, config().get<number>('pollIntervalMs', 2000)));
-  })();
+  }
+  void connect();
 
-  // A new URL needs a new client; simplest reliable path is a window reload.
+  // Apply settings without a reload. Edits arrive in bursts, so wait a moment.
+  let settingsTimer: ReturnType<typeof setTimeout> | undefined;
   context.subscriptions.push(
-    vscode.workspace.onDidChangeConfiguration(async (e) => {
-      if (e.affectsConfiguration('kanzo.url')) {
-        const choice = await vscode.window.showInformationMessage('Kanzo URL changed. Reload to apply.', 'Reload');
-        if (choice === 'Reload') void vscode.commands.executeCommand('workbench.action.reloadWindow');
-      }
+    { dispose: () => clearTimeout(settingsTimer) },
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (!e.affectsConfiguration('kanzo.url') && !e.affectsConfiguration('kanzo.pollIntervalMs')) return;
+      clearTimeout(settingsTimer);
+      settingsTimer = setTimeout(() => {
+        const next = normalizeUrl(config().get<string>('url'));
+        if (next !== url) {
+          url = next;
+          declined = false;
+          resolving = false;
+          store.setServer(next);
+          vscode.window.setStatusBarMessage(`Kanzo: now using ${next}`, 3000);
+          void connect();
+        } else if (store.getProject()) {
+          store.startPolling(Math.max(500, config().get<number>('pollIntervalMs', 2000)));
+        }
+      }, 500);
     }),
   );
 }

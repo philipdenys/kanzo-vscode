@@ -43,7 +43,7 @@ export interface ClientOptions {
 }
 
 export class KanzoClient {
-  private readonly baseUrl: string;
+  private baseUrl: string;
   private readonly fetchFn: FetchLike;
   private readonly timeoutMs: number;
 
@@ -51,6 +51,11 @@ export class KanzoClient {
     this.baseUrl = baseUrl.replace(/\/+$/, '');
     this.fetchFn = options.fetch ?? ((url, init) => fetch(url, init));
     this.timeoutMs = options.timeoutMs ?? 5000;
+  }
+
+  /** Point the client at another server; later requests use it. */
+  setBaseUrl(baseUrl: string): void {
+    this.baseUrl = baseUrl.replace(/\/+$/, '');
   }
 
   async listProjects(): Promise<Project[]> {
