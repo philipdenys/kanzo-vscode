@@ -1,0 +1,124 @@
+import type {
+  AddCommentBody,
+  BoardResponse,
+  ChangesResponse,
+  Comment,
+  CreateTaskBody,
+  MoveTaskBody,
+  Project,
+  ProjectsResponse,
+  Task,
+  TaskDetailResponse,
+  UpdateTaskBody,
+} from './types';
+
+export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
+
+/** Server answered with a non-2xx status. */
+export class KanzoApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'KanzoApiError';
+  }
+}
+
+/** Server could not be reached (not running, wrong URL, timeout). */
+export class KanzoUnreachableError extends Error {
+  constructor(
+    public readonly baseUrl: string,
+    cause?: unknown,
+  ) {
+    super(`Cannot reach Kanzo at ${baseUrl}`);
+    this.name = 'KanzoUnreachableError';
+    this.cause = cause;
+  }
+}
+
+export interface ClientOptions {
+  fetch?: FetchLike;
+  timeoutMs?: number;
+}
+
+export class KanzoClient {
+  private readonly baseUrl: string;
+  private readonly fetchFn: FetchLike;
+  private readonly timeoutMs: number;
+
+  constructor(baseUrl: string, options: ClientOptions = {}) {
+    this.baseUrl = baseUrl.replace(/\/+$/, '');
+    this.fetchFn = options.fetch ?? ((url, init) => fetch(url, init));
+    this.timeoutMs = options.timeoutMs ?? 5000;
+  }
+
+  async listProjects(): Promise<Project[]> {
+    return (await this.request<ProjectsResponse>('GET', '/api/projects')).projects;
+  }
+
+  getBoard(project: string): Promise<BoardResponse> {
+    return this.request('GET', `/api/board?project=${encodeURIComponent(project)}`);
+  }
+
+  getChanges(): Promise<ChangesResponse> {
+    return this.request('GET', '/api/changes');
+  }
+
+  getTask(id: number): Promise<TaskDetailResponse> {
+    return this.request('GET', `/api/tasks/${id}`);
+  }
+
+  createTask(body: CreateTaskBody): Promise<Task> {
+    return this.request('POST', '/api/tasks', body);
+  }
+
+  updateTask(id: number, body: UpdateTaskBody): Promise<Task> {
+    return this.request('PATCH', `/api/tasks/${id}`, body);
+  }
+
+  /** `before` = id of the task to land in front of; omit to append to the column. */
+  moveTask(id: number, body: MoveTaskBody): Promise<Task> {
+    return this.request('POST', `/api/tasks/${id}/move`, body);
+  }
+
+  deleteTask(id: number): Promise<Task> {
+    return this.request('DELETE', `/api/tasks/${id}`);
+  }
+
+  addComment(taskId: number, body: AddCommentBody): Promise<Comment> {
+    return this.request('POST', `/api/tasks/${taskId}/comments`, body);
+  }
+
+  private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const url = this.baseUrl + path;
+    let res: Response;
+    try {
+      res = await this.fetchFn(url, {
+        method,
+        headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch (err) {
+      throw new KanzoUnreachableError(this.baseUrl, err);
+    }
+
+    const text = await res.text();
+    if (!res.ok) {
+      throw new KanzoApiError(res.status, errorMessage(text) || `HTTP ${res.status}`);
+    }
+    return (text ? JSON.parse(text) : undefined) as T;
+  }
+}
+
+/** Errors are JSON `{error}` or plain text (e.g. deserialize failures). */
+function errorMessage(text: string): string {
+  try {
+    const parsed = JSON.parse(text) as { error?: unknown };
+    if (typeof parsed.error === 'string') return parsed.error;
+  } catch {
+    // not JSON
+  }
+  return text.trim();
+}

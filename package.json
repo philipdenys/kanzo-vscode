@@ -1,0 +1,69 @@
+{
+  "name": "kanzo-vscode",
+  "displayName": "Kanzo Board",
+  "description": "A simplified cards board for a local Kanzo server, inside VS Code.",
+  "version": "0.0.1",
+  "publisher": "local",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      {
+        "command": "kanzo.openBoard",
+        "title": "Kanzo: Open Board"
+      },
+      {
+        "command": "kanzo.refresh",
+        "title": "Kanzo: Refresh"
+      },
+      {
+        "command": "kanzo.selectProject",
+        "title": "Kanzo: Select Project"
+      }
+    ],
+    "configuration": {
+      "title": "Kanzo",
+      "properties": {
+        "kanzo.url": {
+          "type": "string",
+          "default": "http://localhost:4242",
+          "description": "Base URL of the Kanzo server."
+        },
+        "kanzo.defaultProject": {
+          "type": "string",
+          "default": "",
+          "description": "Project slug to open. Empty: the project matching the workspace folder name, else ask."
+        },
+        "kanzo.pollIntervalMs": {
+          "type": "number",
+          "default": 2000,
+          "minimum": 500,
+          "description": "How often to check the server for changes."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "package": "vsce package --no-dependencies",
+    "vscode:prepublish": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.6.0",
+    "vitest": "^4.1.12"
+  }
+}

@@ -1,0 +1,144 @@
+// Types derived from live responses of Kanzo v0.4.3 (http://localhost:4242).
+// Unknown request fields are silently ignored by the server; missing required
+// fields give 400 "Failed to deserialize the JSON body ... missing field `x`".
+
+export type Status = 'todo' | 'doing' | 'review' | 'done';
+
+export interface Project {
+  id: number;
+  slug: string;
+  name: string;
+  repos: string[];
+  repo_urls: string[];
+  color: string | null;
+  created_at: string;
+  /** Only present in GET /api/projects and the board's `projects` list. */
+  open?: number;
+  total?: number;
+}
+
+export interface Task {
+  id: number;
+  /** Project slug (not the numeric id). */
+  project: string;
+  title: string;
+  description: string;
+  tags: string[];
+  url: string;
+  human: boolean;
+  /** Seen on imported tasks; absent on tasks created without it. */
+  priority?: number;
+  status: Status;
+  /** Ordering within a column (REAL). Computed by the server. */
+  position: number;
+  created_at: string;
+  updated_at: string;
+  /** Comment count. */
+  comments: number;
+}
+
+export interface Comment {
+  id: number;
+  task_id: number;
+  author: string;
+  body: string;
+  created_at: string;
+}
+
+/** GET /api/board?project=<slug> */
+export interface BoardResponse {
+  /** Change counter, e.g. "72-114472296". Compare for cheap change detection. */
+  changes: string;
+  done_hidden: number;
+  events_kept: number;
+  hidden_properties: string[];
+  projects: Project[];
+  statuses: Status[];
+  tasks: Task[];
+  version: string;
+}
+
+/** GET /api/projects */
+export interface ProjectsResponse {
+  changes: string;
+  projects: Project[];
+}
+
+/** GET /api/tasks/{id} */
+export interface TaskDetailResponse {
+  blocks: unknown[];
+  comments: Comment[];
+  images: unknown[];
+  task: Task;
+  waits_on: unknown[];
+}
+
+/** GET /api/changes */
+export interface ChangesResponse {
+  changes: string;
+  guests: unknown;
+  joined: unknown;
+}
+
+export type EventKind =
+  | 'task.created'
+  | 'task.updated'
+  | 'task.moved'
+  | 'comment.added'
+  | (string & {});
+
+export interface KanzoEvent {
+  id: number;
+  at: string;
+  kind: EventKind;
+  /** "<project-slug>#<task-id>" */
+  task: string;
+  project: string;
+  from?: Status;
+  to?: Status;
+  author?: string;
+}
+
+/** GET /api/events?since=<last> (plain JSON poll, NOT SSE; returns immediately). */
+export interface EventsResponse {
+  events: KanzoEvent[];
+  /** Cursor to pass as `since` next time, e.g. "70.b3445c70b5889e99". */
+  last: string;
+}
+
+// ---- Requests ----
+
+/** POST /api/projects: `slug` is required (name alone gives 400). */
+export interface CreateProjectBody {
+  slug: string;
+  name: string;
+}
+
+/** POST /api/tasks: `project` is the slug, required. */
+export interface CreateTaskBody {
+  project: string;
+  title: string;
+  description?: string;
+  tags?: string[];
+  priority?: number;
+}
+
+/** PATCH /api/tasks/{id}: partial; `position` is ignored here. */
+export type UpdateTaskBody = Partial<Pick<Task, 'title' | 'description' | 'tags' | 'url' | 'priority'>>;
+
+/**
+ * POST /api/tasks/{id}/move.
+ * `position`, `after`, `index`, `before_id` are ignored. `before: <taskId>`
+ * places the task just before that task; omit it to append to the column.
+ * The server computes `position`, so the client needs no midpoint math.
+ */
+export interface MoveTaskBody {
+  status: Status;
+  before?: number;
+}
+
+/** POST /api/tasks/{id}/comments: author defaults to "me" when omitted. */
+export interface AddCommentBody {
+  body: string;
+  author?: string;
+}

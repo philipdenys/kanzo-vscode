@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import { parseWebviewMessage } from '../src/webview/protocol';
+
+describe('parseWebviewMessage', () => {
+  it('accepts valid messages', () => {
+    expect(parseWebviewMessage({ type: 'ready' })).toEqual({ type: 'ready' });
+    expect(parseWebviewMessage({ type: 'create', title: '  hi ', status: 'todo' })).toEqual({
+      type: 'create', title: 'hi', status: 'todo',
+    });
+    expect(parseWebviewMessage({ type: 'move', id: 3, status: 'done', before: 2 })).toEqual({
+      type: 'move', id: 3, status: 'done', before: 2,
+    });
+    expect(parseWebviewMessage({ type: 'update', id: 3, title: 'x' })).toEqual({ type: 'update', id: 3, title: 'x' });
+  });
+
+  it('rejects junk', () => {
+    for (const bad of [
+      null, 'x', 42, {}, { type: 'nope' },
+      { type: 'create', title: '', status: 'todo' },
+      { type: 'create', title: 'a', status: 'bogus' },
+      { type: 'create', title: 'a'.repeat(501), status: 'todo' },
+      { type: 'move', id: '3', status: 'todo' },
+      { type: 'move', id: 3, status: 'todo', before: -1 },
+      { type: 'move', id: 1.5, status: 'todo' },
+      { type: 'update', id: 3, title: '   ' },
+      { type: 'comment', id: 3, body: '' },
+      { type: 'delete' },
+    ]) {
+      expect(parseWebviewMessage(bad)).toBeUndefined();
+    }
+  });
+});

@@ -1,0 +1,172 @@
+import { KanzoApiError, KanzoClient, KanzoUnreachableError } from '../api/client';
+import type { BoardResponse, Comment, MoveTaskBody, Task, TaskDetailResponse, UpdateTaskBody } from '../api/types';
+
+export type BoardState =
+  | { kind: 'idle' }
+  | { kind: 'loading'; project: string }
+  | { kind: 'ready'; project: string; board: BoardResponse }
+  | { kind: 'unreachable'; project: string | undefined; url: string }
+  | { kind: 'error'; project: string | undefined; message: string };
+
+export type Listener = (state: BoardState) => void;
+
+/**
+ * Shared board state. Consumers (the webview panel now, a sidebar TreeView
+ * later) call subscribe() and render whatever state they get. No `vscode`
+ * imports here so it stays unit-testable.
+ */
+export class BoardStore {
+  private state: BoardState = { kind: 'idle' };
+  private listeners = new Set<Listener>();
+  private project: string | undefined;
+  private lastChanges: string | undefined;
+  private timer: ReturnType<typeof setInterval> | undefined;
+  private polling = false;
+  private refreshing: { project: string | undefined; promise: Promise<void> } | undefined;
+
+  constructor(
+    private client: KanzoClient,
+    private readonly baseUrl: string,
+  ) {}
+
+  getState(): BoardState {
+    return this.state;
+  }
+
+  getProject(): string | undefined {
+    return this.project;
+  }
+
+  /** Calls the listener immediately with the current state. Returns an unsubscribe fn. */
+  subscribe(listener: Listener): () => void {
+    this.listeners.add(listener);
+    listener(this.state);
+    return () => this.listeners.delete(listener);
+  }
+
+  async setProject(slug: string): Promise<void> {
+    this.project = slug;
+    this.lastChanges = undefined;
+    this.set({ kind: 'loading', project: slug });
+    await this.refresh();
+  }
+
+  /** Refetch the board. Concurrent calls for the same project share one request. */
+  refresh(): Promise<void> {
+    const project = this.project;
+    const inflight = this.refreshing;
+    if (inflight && inflight.project === project) return inflight.promise;
+    const entry = {
+      project,
+      promise: this.doRefresh().finally(() => {
+        if (this.refreshing === entry) this.refreshing = undefined;
+      }),
+    };
+    this.refreshing = entry;
+    return entry.promise;
+  }
+
+  startPolling(intervalMs: number): void {
+    this.stopPolling();
+    this.timer = setInterval(() => void this.poll(), intervalMs);
+  }
+
+  stopPolling(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = undefined;
+  }
+
+  dispose(): void {
+    this.stopPolling();
+    this.listeners.clear();
+  }
+
+  // ---- Mutations: call the server, then refetch so every view agrees ----
+
+  async createTask(title: string, status: Task['status'] = 'todo'): Promise<void> {
+    const project = this.requireProject();
+    const task = await this.client.createTask({ project, title });
+    if (status !== 'todo') await this.client.moveTask(task.id, { status });
+    await this.refresh();
+  }
+
+  async updateTask(id: number, body: UpdateTaskBody): Promise<void> {
+    await this.client.updateTask(id, body);
+    await this.refresh();
+  }
+
+  async moveTask(id: number, body: MoveTaskBody): Promise<void> {
+    await this.client.moveTask(id, body);
+    await this.refresh();
+  }
+
+  async deleteTask(id: number): Promise<void> {
+    await this.client.deleteTask(id);
+    await this.refresh();
+  }
+
+  async addComment(taskId: number, body: string): Promise<Comment> {
+    const comment = await this.client.addComment(taskId, { body });
+    await this.refresh();
+    return comment;
+  }
+
+  getTask(id: number): Promise<TaskDetailResponse> {
+    return this.client.getTask(id);
+  }
+
+  // ---- internals ----
+
+  private requireProject(): string {
+    if (!this.project) throw new Error('No project selected');
+    return this.project;
+  }
+
+  private async poll(): Promise<void> {
+    if (this.polling || !this.project) return;
+    this.polling = true;
+    try {
+      const { changes } = await this.client.getChanges();
+      // Also refresh while unreachable/error, so the board recovers by itself.
+      if (changes !== this.lastChanges || this.state.kind !== 'ready') await this.refresh();
+    } catch (err) {
+      this.fail(err);
+    } finally {
+      this.polling = false;
+    }
+  }
+
+  private async doRefresh(): Promise<void> {
+    const project = this.project;
+    if (!project) return;
+    try {
+      const board = await this.client.getBoard(project);
+      if (this.project !== project) return; // project switched meanwhile
+      this.lastChanges = board.changes;
+      this.set({ kind: 'ready', project, board });
+    } catch (err) {
+      this.fail(err);
+    }
+  }
+
+  /** Surface a failure that happened outside the store (e.g. listing projects). */
+  reportError(err: unknown): void {
+    this.fail(err);
+  }
+
+  private fail(err: unknown): void {
+    if (err instanceof KanzoUnreachableError) {
+      if (this.state.kind !== 'unreachable') {
+        this.set({ kind: 'unreachable', project: this.project, url: this.baseUrl });
+      }
+    } else {
+      const message = err instanceof KanzoApiError || err instanceof Error ? err.message : String(err);
+      this.set({ kind: 'error', project: this.project, message });
+    }
+  }
+
+  private set(state: BoardState): void {
+    this.state = state;
+    for (const l of this.listeners) l(state);
+  }
+}

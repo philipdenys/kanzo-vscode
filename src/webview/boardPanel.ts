@@ -1,0 +1,126 @@
+import * as crypto from 'node:crypto';
+import * as vscode from 'vscode';
+import { BoardStore } from '../store/boardStore';
+import { parseWebviewMessage, type WebviewMessage } from './protocol';
+
+export interface PanelHooks {
+  onRetry: () => Promise<void> | void;
+  onSelectProject: () => Promise<void> | void;
+}
+
+/** One editor-tab webview showing the board. Re-uses the tab if already open. */
+export class BoardPanel {
+  private static current: BoardPanel | undefined;
+
+  static show(extensionUri: vscode.Uri, store: BoardStore, hooks: PanelHooks): void {
+    if (BoardPanel.current) {
+      BoardPanel.current.panel.reveal();
+      return;
+    }
+    const panel = vscode.window.createWebviewPanel('kanzoBoard', 'Kanzo Board', vscode.ViewColumn.Active, {
+      enableScripts: true,
+      retainContextWhenHidden: true,
+      localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'media')],
+    });
+    BoardPanel.current = new BoardPanel(panel, extensionUri, store, hooks);
+  }
+
+  private readonly disposables: vscode.Disposable[] = [];
+
+  private constructor(
+    private readonly panel: vscode.WebviewPanel,
+    extensionUri: vscode.Uri,
+    private readonly store: BoardStore,
+    private readonly hooks: PanelHooks,
+  ) {
+    panel.webview.html = this.html(extensionUri);
+    panel.webview.onDidReceiveMessage((raw) => void this.onMessage(raw), null, this.disposables);
+    panel.onDidDispose(() => this.dispose(), null, this.disposables);
+  }
+
+  private dispose(): void {
+    BoardPanel.current = undefined;
+    while (this.disposables.length) this.disposables.pop()?.dispose();
+  }
+
+  private post(message: unknown): void {
+    void this.panel.webview.postMessage(message);
+  }
+
+  private async onMessage(raw: unknown): Promise<void> {
+    const msg = parseWebviewMessage(raw);
+    if (!msg) return;
+    try {
+      await this.handle(msg);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.post({ type: 'error', message });
+      void this.store.refresh(); // resync the UI after a failed edit
+    }
+  }
+
+  private async handle(msg: WebviewMessage): Promise<void> {
+    switch (msg.type) {
+      case 'ready':
+        // Subscribe only once the webview can receive messages.
+        this.disposables.push({ dispose: this.store.subscribe((state) => this.post({ type: 'state', state })) });
+        return;
+      case 'retry':
+        return this.hooks.onRetry();
+      case 'selectProject':
+        return this.hooks.onSelectProject();
+      case 'create':
+        return this.store.createTask(msg.title, msg.status);
+      case 'update':
+        await this.store.updateTask(msg.id, { title: msg.title, description: msg.description });
+        return this.sendDetail(msg.id);
+      case 'move':
+        return this.store.moveTask(msg.id, { status: msg.status, before: msg.before });
+      case 'comment':
+        await this.store.addComment(msg.id, msg.body);
+        return this.sendDetail(msg.id);
+      case 'openTask':
+        return this.sendDetail(msg.id);
+      case 'delete': {
+        // confirm() is not available in webviews, so ask from the host.
+        const ok = await vscode.window.showWarningMessage(`Delete task #${msg.id}?`, { modal: true }, 'Delete');
+        if (ok !== 'Delete') return;
+        await this.store.deleteTask(msg.id);
+        this.post({ type: 'deleted', id: msg.id });
+        return;
+      }
+    }
+  }
+
+  private async sendDetail(id: number): Promise<void> {
+    this.post({ type: 'detail', detail: await this.store.getTask(id) });
+  }
+
+  private html(extensionUri: vscode.Uri): string {
+    const webview = this.panel.webview;
+    const nonce = crypto.randomBytes(16).toString('base64');
+    const css = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'board.css'));
+    const js = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'board.js'));
+    const dropJs = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'drop.js'));
+    const csp = [
+      "default-src 'none'",
+      `style-src ${webview.cspSource}`,
+      `script-src 'nonce-${nonce}'`,
+    ].join('; ');
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="${csp}">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="${css}">
+<title>Kanzo Board</title>
+</head>
+<body>
+<div id="app"></div>
+<script nonce="${nonce}" src="${dropJs}"></script>
+<script nonce="${nonce}" src="${js}"></script>
+</body>
+</html>`;
+  }
+}
