@@ -15,14 +15,37 @@ On Windows see the [install page](https://github.com/emanuele-em/kanzo#install).
 
 ## Use
 1. Start Kanzo: `kanzo --no-open` (default http://localhost:4242). To start it automatically at login, use `kanzo service`.
-2. Run **Kanzo: Open Board** from the command palette.
+2. The status bar shows **Kanzo: N open** as soon as VS Code starts. Click it, or run **Kanzo: Open Board**, to open the board.
 
-Create cards with `+`, click a card to edit it and add comments, drag cards between columns.
+On the board, create cards with `+`, click a card to edit it and add comments, and drag cards between columns.
+
+### Sidebar
+The Kanzo icon in the activity bar lists the current project's tasks grouped by status, in the same colours as the board. The project name is shown next to the title.
+- Click a task to open it on the board.
+- Drag tasks onto a status row, or onto another task to place them before it. Select several to move them together.
+- Right-click a task to move or delete it. The `+` on the title bar or on a status row adds a task there.
+- When Kanzo is not reachable, or no project is selected, the view says so and offers Retry, Get Started and Select Project.
+
+### Add tasks from your code
+- Select text, right-click and choose **Kanzo: Add Selection as Task**. The first line is the title; the rest and the file and line go in the description.
+- An **Add to Kanzo** link appears above `TODO`, `FIXME`, `HACK` and `XXX` comments. Turn it off with `kanzo.todoCodeLens`.
+
+### Commands and keybindings
+| Command | Mac | Windows / Linux |
+| --- | --- | --- |
+| Kanzo: Add Task | `cmd+alt+k` | `ctrl+alt+k` |
+| Kanzo: Move Task… | `cmd+alt+m` | `ctrl+alt+m` |
+
+Also available from the command palette: Open Board, Refresh, Select Project, Add Selection as Task, Add TODO on This Line as Task, and Get Started. All shortcuts can be rebound in Keyboard Shortcuts.
 
 ## Settings
-- `kanzo.url`: server URL (default `http://localhost:4242`).
-- `kanzo.defaultProject`: project slug. Empty means the project matching the workspace folder name, else you are asked.
-- `kanzo.pollIntervalMs`: change check interval (default 2000).
+- `kanzo.url`: server URL (default `http://localhost:4242`). A bare `host:port` is accepted. Changes apply right away, no reload needed.
+- `kanzo.defaultProject`: project slug. Empty means the saved choice, then the project matching the workspace folder name, else you are asked.
+- `kanzo.pollIntervalMs`: change check interval (default 2000). Applies right away.
+- `kanzo.todoCodeLens`: show the **Add to Kanzo** link above TODO-style comments (default on).
+
+## Security
+Kanzo has no authentication and speaks plain HTTP. Keep `kanzo.url` on `localhost`, or reach a remote board only over a trusted network or tunnel: task titles, descriptions and comments are sent unencrypted. The extension sends no telemetry and talks only to the URL you configure.
 
 ## Develop
 ```
