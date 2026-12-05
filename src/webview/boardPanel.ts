@@ -109,6 +109,7 @@ export class BoardPanel {
     const css = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'board.css'));
     const js = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'board.js'));
     const linkJs = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'linkify.js'));
+    const navJs = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'nav.js'));
     const dropJs = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'drop.js'));
     const csp = [
       "default-src 'none'",
@@ -127,6 +128,7 @@ export class BoardPanel {
 <body>
 <div id="app"></div>
 <script nonce="${nonce}" src="${linkJs}"></script>
+<script nonce="${nonce}" src="${navJs}"></script>
 <script nonce="${nonce}" src="${dropJs}"></script>
 <script nonce="${nonce}" src="${js}"></script>
 </body>

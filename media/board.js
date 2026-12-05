@@ -56,6 +56,7 @@
   let toastTimer;
   const DONE_VISIBLE = 5; // Done shows only its newest cards until expanded
   let doneExpanded = (vscode.getState() || {}).doneExpanded === true;
+  let tabStopId = null; // the one card that is a Tab stop (roving tabindex)
   let focusAddForm = false; // focus the add-form input on the next render only
   let focusTitle = false; // focus the drawer title on the next render only
   let returnFocusId = null; // card to refocus after the drawer closes
@@ -107,12 +108,7 @@
       app.querySelector('#f-title')?.focus();
     } else if (returnFocusId !== null) {
       const back = app.querySelector('.card[data-id="' + returnFocusId + '"]');
-      if (back) {
-        back.focus();
-        // :focus-visible does not show after a mouse click, so mark it ourselves.
-        back.classList.add('focus-return');
-        back.addEventListener('blur', () => back.classList.remove('focus-return'), { once: true });
-      }
+      if (back) focusCard(back);
       returnFocusId = null;
     } else if (focusField) {
       const el = app.querySelector('[data-field="' + focusField + '"]');
@@ -224,12 +220,19 @@
   function card(task) {
     return h('article', {
       class: task.id === openId ? 'card selected' : 'card',
-      role: 'button', tabindex: 0, draggable: 'true', 'data-id': task.id,
+      role: 'button', tabindex: task.id === tabStopId ? 0 : -1, draggable: 'true', 'data-id': task.id,
       onclick: () => openTask(task.id),
+      onfocus: (e) => setTabStop(e.currentTarget),
       onkeydown: (e) => {
         if (e.target !== e.currentTarget) return;
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTask(task.id); }
         else if (e.altKey && e.key.startsWith('Arrow')) { e.preventDefault(); keyboardMove(e.currentTarget, e.key); }
+        else if (!e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+          const cols = [...app.querySelectorAll('.column')].map((col) => [...col.querySelectorAll('.card')].map((el) => Number(el.dataset.id)));
+          const target = window.KanzoNav.nextCard(cols, Number(e.currentTarget.dataset.id), e.key);
+          if (target !== undefined) { e.preventDefault(); navigateTo(target); }
+          else if (NAV_KEYS.includes(e.key)) e.preventDefault(); // no page scroll at the edges
+        }
       },
     },
       h('div', { class: 'card-title' }, task.title),
@@ -239,6 +242,39 @@
         ...task.tags.map((t) => h('span', { class: 'tag' }, t)),
       ),
     );
+  }
+
+  const NAV_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
+
+  /** Focus a card and make sure the focus outline shows (not just after keyboard focus). */
+  function focusCard(el) {
+    el.focus();
+    el.classList.add('focus-return');
+    el.addEventListener('blur', () => el.classList.remove('focus-return'), { once: true });
+  }
+
+  /** Roving tabindex: exactly one card is reachable with Tab. */
+  function setTabStop(el) {
+    tabStopId = Number(el.dataset.id);
+    for (const c of app.querySelectorAll('.card')) c.tabIndex = c === el ? 0 : -1;
+  }
+
+  function ensureTabStop() {
+    const cards = [...app.querySelectorAll('.card')];
+    if (cards.length === 0) return;
+    const current = cards.find((c) => Number(c.dataset.id) === tabStopId) || cards[0];
+    setTabStop(current);
+  }
+
+  /** Arrow-key navigation: move focus to another card and say where we are. */
+  function navigateTo(id) {
+    const el = app.querySelector('.card[data-id="' + id + '"]');
+    if (!el) return;
+    focusCard(el);
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const col = el.closest('.column');
+    const cards = [...col.querySelectorAll('.card')];
+    announce(col.dataset.status + ', card ' + (cards.indexOf(el) + 1) + ' of ' + cards.length);
   }
 
   /** Alt+Up/Down reorders within the column, Alt+Left/Right moves to the next column. */
@@ -461,6 +497,7 @@
   window.addEventListener('dragend', endDrag);
 
   function afterRender() {
+    ensureTabStop();
     for (const cardEl of app.querySelectorAll('.card')) {
       cardEl.addEventListener('dragstart', (e) => {
         dragId = Number(cardEl.dataset.id);
