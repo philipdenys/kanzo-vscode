@@ -164,7 +164,7 @@
             ' ', h('button', { class: 'btn', onclick: () => post({ type: 'selectProject' }) }, 'Select project')),
         )];
       case 'ready':
-        return [header(), boardView(), ...drawerView()];
+        return [header(), boardView(), minimapView(), ...drawerView()];
     }
     return [];
   }
@@ -515,6 +515,78 @@
     }
   }
 
+  // ---- horizontal scroll minimap (only shown when the board overflows) ----
+  const MM_WIDTH = 120;
+  let mmObserver = null;
+
+  function minimapView() {
+    return h('div', { class: 'minimap', role: 'group', 'aria-label': 'Board scroll position', hidden: true },
+      h('div', { class: 'mm-track' },
+        h('div', {
+          class: 'mm-view', role: 'scrollbar', 'aria-orientation': 'horizontal', 'aria-label': 'Scroll the board sideways',
+          'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0', tabindex: 0,
+        })));
+  }
+
+  function setupMinimap() {
+    const board = app.querySelector('.board');
+    const mm = app.querySelector('.minimap');
+    const track = app.querySelector('.mm-track');
+    const view = app.querySelector('.mm-view');
+    if (mmObserver) { mmObserver.disconnect(); mmObserver = null; }
+    if (!board || !mm || !track || !view) return;
+
+    // `full` rebuilds the column bars (needed on resize); scrolling only moves the viewport.
+    const update = (full) => {
+      const g = window.KanzoMinimap.geometry({
+        scrollWidth: board.scrollWidth, clientWidth: board.clientWidth, scrollLeft: board.scrollLeft, width: MM_WIDTH,
+      });
+      mm.hidden = !g.visible;
+      if (!g.visible) return;
+      view.style.left = g.left + 'px';
+      view.style.width = g.width + 'px';
+      const max = board.scrollWidth - board.clientWidth;
+      view.setAttribute('aria-valuenow', String(Math.round((board.scrollLeft / Math.max(1, max)) * 100)));
+      if (full !== true && track.querySelector('.mm-col')) return;
+      // One bar per column, positioned like the real columns.
+      const boardLeft = board.getBoundingClientRect().left;
+      const cols = [...board.querySelectorAll('.column')];
+      track.querySelectorAll('.mm-col').forEach((el) => el.remove());
+      for (const col of cols) {
+        const r = col.getBoundingClientRect();
+        const x = r.left - boardLeft + board.scrollLeft;
+        const bar = h('div', { class: 'mm-col', 'aria-hidden': 'true', title: col.dataset.status });
+        bar.style.left = (x / board.scrollWidth) * MM_WIDTH + 'px';
+        bar.style.width = Math.max(2, (r.width / board.scrollWidth) * MM_WIDTH - 1) + 'px';
+        track.insertBefore(bar, view);
+      }
+    };
+
+    const scrollToPointer = (e) => {
+      const x = e.clientX - track.getBoundingClientRect().left;
+      board.scrollLeft = window.KanzoMinimap.scrollLeftFor({
+        pointerX: Math.min(MM_WIDTH, Math.max(0, x)), width: MM_WIDTH,
+        scrollWidth: board.scrollWidth, clientWidth: board.clientWidth,
+      });
+    };
+    track.addEventListener('pointerdown', (e) => { track.setPointerCapture(e.pointerId); scrollToPointer(e); });
+    track.addEventListener('pointermove', (e) => { if (track.hasPointerCapture(e.pointerId)) scrollToPointer(e); });
+    view.addEventListener('keydown', (e) => {
+      const step = Math.max(80, board.clientWidth / 2);
+      if (e.key === 'ArrowLeft') board.scrollBy({ left: -step });
+      else if (e.key === 'ArrowRight') board.scrollBy({ left: step });
+      else if (e.key === 'Home') board.scrollTo({ left: 0 });
+      else if (e.key === 'End') board.scrollTo({ left: board.scrollWidth });
+      else return;
+      e.preventDefault();
+    });
+
+    board.addEventListener('scroll', () => update(false), { passive: true });
+    mmObserver = new ResizeObserver(() => update(true));
+    mmObserver.observe(board);
+    update(true);
+  }
+
   /** Always release the drag lock: otherwise renders stay blocked. */
   function endDrag() {
     if (dragId === null) return;
@@ -528,6 +600,7 @@
 
   function afterRender() {
     ensureTabStop();
+    setupMinimap();
     for (const cardEl of app.querySelectorAll('.card')) {
       cardEl.addEventListener('dragstart', (e) => {
         dragId = Number(cardEl.dataset.id);

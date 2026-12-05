@@ -294,3 +294,24 @@ button, input, textarea { font: inherit; color: inherit; }
 /* ---- header server button (card 53) ---- */
 .btn.quiet { background: none; color: var(--vscode-descriptionForeground); }
 .btn.quiet:hover { background: var(--vscode-toolbar-hoverBackground); color: var(--vscode-foreground); }
+
+/* ---- horizontal scroll minimap (card 55) ---- */
+.minimap {
+  position: fixed; right: 16px; bottom: 16px;
+  padding: 8px; border-radius: 8px;
+  background: var(--card-bg);
+  border: 1px solid var(--edge);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+.mm-track { position: relative; width: 120px; height: 22px; cursor: pointer; touch-action: none; }
+.mm-col {
+  position: absolute; top: 0; bottom: 0; border-radius: 2px;
+  background: color-mix(in srgb, var(--vscode-foreground) 22%, transparent);
+}
+.mm-view {
+  position: absolute; top: -3px; bottom: -3px; box-sizing: border-box;
+  border: 2px solid var(--accent); border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  cursor: grab;
+}
+.mm-view:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 2px; }
