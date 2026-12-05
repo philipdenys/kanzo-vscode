@@ -78,7 +78,8 @@ button, input, textarea { font: inherit; color: inherit; }
 .board {
   flex: 1; min-height: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(180px, 1fr)) minmax(150px, 0.7fr);
+  /* --cols is set from the board's statuses; the last column (done) is narrower. */
+  grid-template-columns: repeat(var(--cols, 3), minmax(180px, 1fr)) minmax(150px, 0.7fr);
   gap: var(--gap);
   padding: var(--gap);
   overflow: auto;
@@ -241,6 +242,7 @@ button, input, textarea { font: inherit; color: inherit; }
   width: 8px; height: 8px; border-radius: 50%; flex: none;
   background: var(--vscode-descriptionForeground);
 }
+.column[data-status="backlog"] .dot { background: var(--vscode-disabledForeground, var(--vscode-descriptionForeground)); }
 .column[data-status="doing"] .dot { background: var(--vscode-charts-blue, var(--vscode-descriptionForeground)); }
 .column[data-status="review"] .dot { background: var(--vscode-charts-yellow, var(--vscode-charts-orange, var(--vscode-descriptionForeground))); }
 .column[data-status="done"] .dot { background: var(--vscode-testing-iconPassed, var(--vscode-charts-green, var(--vscode-descriptionForeground))); }

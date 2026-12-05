@@ -2,7 +2,12 @@
 // Unknown request fields are silently ignored by the server; missing required
 // fields give 400 "Failed to deserialize the JSON body ... missing field `x`".
 
-export type Status = 'todo' | 'doing' | 'review' | 'done';
+/**
+ * Column name. Kanzo's statuses are todo, doing, review, done, plus an optional
+ * 'backlog' (before todo) when switched on in Kanzo's settings. The board's
+ * `statuses` list is the source of truth, so this is not a closed union.
+ */
+export type Status = string;
 
 export interface Project {
   id: number;

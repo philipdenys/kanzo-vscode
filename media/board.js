@@ -162,10 +162,13 @@
 
   function boardView() {
     const { statuses, tasks } = state.board;
-    return h('div', { class: 'board' }, statuses.map((status) => {
+    const board = h('div', { class: 'board' }, statuses.map((status) => {
       const list = tasks.filter((t) => t.status === status).sort((a, b) => a.position - b.position);
       return column(status, list);
     }));
+    // CSSOM is allowed by the CSP (inline style attributes are not).
+    board.style.setProperty('--cols', String(Math.max(1, statuses.length - 1)));
+    return board;
   }
 
   function column(status, all) {

@@ -10,6 +10,9 @@ describe('parseWebviewMessage', () => {
     expect(parseWebviewMessage({ type: 'move', id: 3, status: 'done', before: 2 })).toEqual({
       type: 'move', id: 3, status: 'done', before: 2,
     });
+    expect(parseWebviewMessage({ type: 'move', id: 3, status: 'backlog' })).toEqual({
+      type: 'move', id: 3, status: 'backlog', before: undefined,
+    });
     expect(parseWebviewMessage({ type: 'openLink', url: 'https://a.b/c' })).toEqual({ type: 'openLink', url: 'https://a.b/c' });
     expect(parseWebviewMessage({ type: 'openLink', url: 'file:///a/b.md' })).toEqual({ type: 'openLink', url: 'file:///a/b.md' });
     expect(parseWebviewMessage({ type: 'update', id: 3, title: 'x' })).toEqual({ type: 'update', id: 3, title: 'x' });
@@ -19,7 +22,9 @@ describe('parseWebviewMessage', () => {
     for (const bad of [
       null, 'x', 42, {}, { type: 'nope' },
       { type: 'create', title: '', status: 'todo' },
-      { type: 'create', title: 'a', status: 'bogus' },
+      { type: 'create', title: 'a', status: 'To Do!' },
+      { type: 'create', title: 'a', status: '' },
+      { type: 'create', title: 'a', status: 'x'.repeat(40) },
       { type: 'create', title: 'a'.repeat(501), status: 'todo' },
       { type: 'move', id: '3', status: 'todo' },
       { type: 'move', id: 3, status: 'todo', before: -1 },

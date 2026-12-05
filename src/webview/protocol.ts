@@ -1,6 +1,8 @@
 import type { Status } from '../api/types';
 
-const STATUSES: readonly string[] = ['todo', 'doing', 'review', 'done'];
+// The server owns the list of statuses (todo/doing/review/done, plus an optional
+// backlog) and rejects unknown ones. Here we only accept a short, plain name.
+const STATUS_RE = /^[a-z][a-z0-9_-]{0,31}$/;
 
 /** Messages the webview may send. Anything else is dropped by parseWebviewMessage. */
 export type WebviewMessage =
@@ -16,7 +18,7 @@ export type WebviewMessage =
   | { type: 'openLink'; url: string };
 
 const isId = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0;
-const isStatus = (v: unknown): v is Status => typeof v === 'string' && STATUSES.includes(v);
+const isStatus = (v: unknown): v is Status => typeof v === 'string' && STATUS_RE.test(v);
 const isText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
 
 /** The webview is a separate (less trusted) context: validate everything. */
