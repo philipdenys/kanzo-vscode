@@ -5,6 +5,15 @@
   "version": "1.1.0",
   "publisher": "local",
   "license": "MIT",
+  "author": "Philip Denys",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/philipdenys/kanzo-vscode.git"
+  },
+  "bugs": {
+    "url": "https://github.com/philipdenys/kanzo-vscode/issues"
+  },
+  "homepage": "https://github.com/philipdenys/kanzo-vscode#readme",
   "engines": {
     "vscode": "^1.85.0"
   },
