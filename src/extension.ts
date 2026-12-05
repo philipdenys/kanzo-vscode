@@ -77,9 +77,29 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 
   async function retry(): Promise<void> {
+    declined = false;
     if (store.getProject()) await store.refresh();
     else await useProject(false);
   }
+
+  // If the first connection failed there is no project yet, so the store has
+  // nothing to poll. Keep trying quietly until Kanzo answers.
+  let resolving = false;
+  let declined = false; // the user dismissed the project picker: stop asking
+  store.setIdleHandler(async () => {
+    if (resolving || declined || store.getProject()) return;
+    resolving = true;
+    try {
+      const slug = await chooseProject(false);
+      if (!slug) { declined = true; return; }
+      await context.workspaceState.update(PROJECT_KEY, slug);
+      await store.setProject(slug);
+    } catch (err) {
+      store.reportError(err);
+    } finally {
+      resolving = false;
+    }
+  });
 
   // ---- commands ----
 

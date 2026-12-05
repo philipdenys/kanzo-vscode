@@ -293,7 +293,7 @@ button, input, textarea { font: inherit; color: inherit; }
 }
 .guide h2 { font-size: 1em; margin: 0; }
 .guide .cmd { display: flex; gap: 8px; align-items: center; }
-.guide .cmd code { flex: 1; min-width: 0; word-break: break-all; }
+.guide .cmd code { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .guide a { color: var(--vscode-textLink-foreground); }
 .center .actions { display: flex; gap: 8px; }
 
@@ -321,3 +321,20 @@ button, input, textarea { font: inherit; color: inherit; }
   cursor: grab;
 }
 .mm-view:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 2px; }
+
+/* ---- offline screen redesign (card 58) ---- */
+.muted { color: var(--vscode-descriptionForeground); max-width: 520px; }
+.guide.hero { border-left: 3px solid var(--accent); }
+.guide summary { cursor: pointer; font-weight: 600; }
+.guide summary:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 2px; }
+.guide details[open] summary { margin-bottom: 6px; }
+.offline-status { color: var(--vscode-descriptionForeground); font-size: 0.9em; }
+@media (max-width: 460px) {
+  .guide .cmd { flex-direction: column; align-items: stretch; }
+}
+.vscode-high-contrast .btn.primary, .vscode-high-contrast-light .btn.primary {
+  border-color: var(--vscode-button-border, var(--vscode-contrastBorder, currentColor));
+}
+/* <details> does not lay out as a flex container everywhere: use block + spacing. */
+details.guide { display: block; }
+details.guide > * + * { margin-top: 6px; }

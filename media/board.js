@@ -60,7 +60,12 @@
   let toast = '';
   let toastTimer;
   const DONE_VISIBLE = 5; // Done shows only its newest cards until expanded
-  let doneExpanded = (vscode.getState() || {}).doneExpanded === true;
+  const saved = vscode.getState() || {};
+  let doneExpanded = saved.doneExpanded === true;
+  // The install help is open the first time the offline screen is shown, then folded.
+  let installOpen = saved.installSeen !== true;
+  if (installOpen) vscode.setState({ ...saved, installSeen: true });
+  let retryPending = false; // Retry was pressed, waiting for the next check
   let tabStopId = null; // the one card that is a Tab stop (roving tabindex)
   let focusAddForm = false; // focus the add-form input on the next render only
   let focusTitle = false; // focus the drawer title on the next render only
@@ -132,30 +137,7 @@
       case 'loading':
         return [center('Loading board…')];
       case 'unreachable':
-        return [center(
-          h('strong', {}, 'Kanzo is not reachable'),
-          h('div', {}, 'Could not connect to ', h('code', {}, state.url), '.'),
-          h('div', { class: 'guide' },
-            h('h2', {}, 'Already installed?'),
-            h('div', {}, 'Start it, then press Retry:'),
-            h('div', { class: 'cmd' }, h('code', {}, 'kanzo --no-open'),
-              h('button', { class: 'btn', onclick: () => post({ type: 'copyCommand', which: 'start' }) }, 'Copy')),
-          ),
-          h('div', { class: 'guide' },
-            h('h2', {}, 'Don\'t have Kanzo yet?'),
-            h('div', {}, 'Install it (macOS and Linux), or ', h('code', {}, 'brew install kanzo'), ':'),
-            h('div', { class: 'cmd' },
-              h('code', {}, 'curl -LsSf https://github.com/emanuele-em/kanzo/releases/latest/download/kanzo-installer.sh | sh'),
-              h('button', { class: 'btn', onclick: () => post({ type: 'copyCommand', which: 'install' }) }, 'Copy')),
-            h('div', {}, h('a', {
-              href: 'https://github.com/emanuele-em/kanzo#install', title: 'Install page, including Windows',
-              onclick: (e) => { e.preventDefault(); post({ type: 'openLink', url: 'https://github.com/emanuele-em/kanzo#install' }); },
-            }, 'Open the install page (Windows and other options)')),
-          ),
-          h('div', { class: 'actions' },
-            h('button', { class: 'btn primary', onclick: () => post({ type: 'retry' }) }, 'Retry'),
-            h('button', { class: 'btn', onclick: () => post({ type: 'openSettings' }) }, 'Change URL')),
-        )];
+        return [offlineView()];
       case 'error':
         return [center(
           h('strong', {}, 'Something went wrong'),
@@ -167,6 +149,60 @@
         return [header(), boardView(), minimapView(), ...drawerView()];
     }
     return [];
+  }
+
+  const START_CMD = 'kanzo --no-open';
+  const INSTALL_CMD = 'curl -LsSf https://github.com/emanuele-em/kanzo/releases/latest/download/kanzo-installer.sh | sh';
+  const INSTALL_URL = 'https://github.com/emanuele-em/kanzo#install';
+
+  /** Text that may wrap after each slash (not in the middle of a word). */
+  function breakable(text) {
+    const parts = text.split('/');
+    return parts.flatMap((p, i) => (i < parts.length - 1 ? [p + '/', h('wbr')] : [p]));
+  }
+
+  function offlineStatusText() {
+    if (retryPending) return 'Checking…';
+    const at = state.checkedAt ? new Date(state.checkedAt).toLocaleTimeString() : '';
+    return 'Still not reachable. Checking again automatically' + (at ? ' · last checked ' + at : '') + '.';
+  }
+
+  function offlineView() {
+    const copy = (which, label) => h('button', {
+      class: 'btn', 'aria-label': label, onclick: () => post({ type: 'copyCommand', which }),
+    }, 'Copy');
+    return h('div', { class: 'center' },
+      h('strong', {}, 'Kanzo is not reachable'),
+      h('div', { class: 'muted' }, 'Kanzo Board shows your local Kanzo kanban. It needs the Kanzo app running.'),
+      h('div', {}, 'Could not connect to ', h('code', {}, state.url || '(no URL)'), '. Running on another port? Use Change URL.'),
+      h('div', { class: 'guide hero' },
+        h('h2', {}, 'Start Kanzo'),
+        h('div', {}, 'Run this in a terminal. This screen reconnects by itself.'),
+        h('div', { class: 'cmd' }, h('code', {}, START_CMD), copy('start', 'Copy start command')),
+      ),
+      h('details', {
+        class: 'guide', open: installOpen,
+        ontoggle: (e) => { installOpen = e.target.open; },
+      },
+        h('summary', {}, 'Don\'t have Kanzo yet?'),
+        h('div', {}, 'Install it (macOS and Linux), or ', h('code', {}, 'brew install kanzo'), ':'),
+        h('div', { class: 'cmd' }, h('code', {}, ...breakable(INSTALL_CMD)), copy('install', 'Copy install command')),
+        h('div', {}, h('a', {
+          href: INSTALL_URL, title: 'Install page, including Windows',
+          onclick: (e) => { e.preventDefault(); post({ type: 'openLink', url: INSTALL_URL }); },
+        }, 'Open the install page (Windows and other options)')),
+      ),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn', onclick: () => {
+          retryPending = true;
+          const el = document.getElementById('offline-status');
+          if (el) el.textContent = offlineStatusText();
+          announce('Checking again');
+          post({ type: 'retry' });
+        } }, 'Retry now'),
+        h('button', { class: 'btn', onclick: () => post({ type: 'openSettings' }) }, 'Change URL')),
+      h('div', { id: 'offline-status', class: 'offline-status' }, offlineStatusText()),
+    );
   }
 
   function center(...children) {
@@ -204,7 +240,7 @@
     const list = collapsible && !doneExpanded ? all.slice(-DONE_VISIBLE) : all;
     const moreRow = collapsible && h('button', {
       class: 'more-row', 'aria-expanded': doneExpanded ? 'true' : 'false',
-      onclick: () => { doneExpanded = !doneExpanded; vscode.setState({ doneExpanded }); render(true); },
+      onclick: () => { doneExpanded = !doneExpanded; vscode.setState({ ...(vscode.getState() || {}), doneExpanded }); render(true); },
     }, doneExpanded ? 'Show fewer' : 'Show ' + (all.length - list.length) + ' older');
     return h('section', { class: 'column', 'data-status': status, 'aria-label': status },
       h('div', { class: 'column-head' },
@@ -643,8 +679,18 @@
     const msg = event.data;
     if (!msg || typeof msg !== 'object') return;
     switch (msg.type) {
-      case 'state':
+      case 'state': {
+        const was = state.kind;
         state = msg.state;
+        if (was === 'unreachable' && state.kind === 'unreachable') {
+          // Still offline: only refresh the status line (no rebuild, no flicker).
+          if (retryPending) announce('Still not reachable');
+          retryPending = false;
+          const el = document.getElementById('offline-status');
+          if (el) el.textContent = offlineStatusText();
+          break;
+        }
+        if (was === 'unreachable') { retryPending = false; if (state.kind === 'ready') announce('Connected to Kanzo'); }
         // The open task may have changed elsewhere: refetch its detail.
         if (openId !== null && state.kind === 'ready' && state.board.changes !== detailChanges) {
           detailChanges = state.board.changes;
@@ -652,6 +698,7 @@
         }
         render(false);
         break;
+      }
       case 'detail': {
         if (msg.detail.task.id !== openId) break;
         const first = edit.id !== openId;

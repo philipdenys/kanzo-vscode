@@ -5,7 +5,7 @@ export type BoardState =
   | { kind: 'idle' }
   | { kind: 'loading'; project: string }
   | { kind: 'ready'; project: string; board: BoardResponse; url: string }
-  | { kind: 'unreachable'; project: string | undefined; url: string }
+  | { kind: 'unreachable'; project: string | undefined; url: string; checkedAt: number }
   | { kind: 'error'; project: string | undefined; message: string };
 
 export type Listener = (state: BoardState) => void;
@@ -22,6 +22,7 @@ export class BoardStore {
   private lastChanges: string | undefined;
   private timer: ReturnType<typeof setInterval> | undefined;
   private polling = false;
+  private idleHandler: (() => void | Promise<void>) | undefined;
   private refreshing: { project: string | undefined; promise: Promise<void> } | undefined;
 
   constructor(
@@ -64,6 +65,11 @@ export class BoardStore {
     };
     this.refreshing = entry;
     return entry.promise;
+  }
+
+  /** Called on every poll tick while no project is selected (e.g. the first connection failed). */
+  setIdleHandler(handler: () => void | Promise<void>): void {
+    this.idleHandler = handler;
   }
 
   startPolling(intervalMs: number): void {
@@ -123,7 +129,11 @@ export class BoardStore {
   }
 
   private async poll(): Promise<void> {
-    if (this.polling || !this.project) return;
+    if (!this.project) {
+      void this.idleHandler?.();
+      return;
+    }
+    if (this.polling) return;
     this.polling = true;
     try {
       const { changes } = await this.client.getChanges();
@@ -156,9 +166,8 @@ export class BoardStore {
 
   private fail(err: unknown): void {
     if (err instanceof KanzoUnreachableError) {
-      if (this.state.kind !== 'unreachable') {
-        this.set({ kind: 'unreachable', project: this.project, url: this.baseUrl });
-      }
+      // Notify on every failed check (not just the first) so views can show "last checked".
+      this.set({ kind: 'unreachable', project: this.project, url: this.baseUrl, checkedAt: Date.now() });
     } else {
       const message = err instanceof KanzoApiError || err instanceof Error ? err.message : String(err);
       this.set({ kind: 'error', project: this.project, message });

@@ -83,4 +83,29 @@ describe('BoardStore', () => {
     await first;
     expect(store.getState()).toMatchObject({ kind: 'ready', project: 'b' });
   });
+
+  it('calls the idle handler on each tick while no project is selected, then stops', async () => {
+    vi.useFakeTimers();
+    const store = new BoardStore(fakeClient(), 'http://x');
+    const idle = vi.fn();
+    store.setIdleHandler(idle);
+    store.startPolling(1000);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(idle).toHaveBeenCalledTimes(3);
+    await store.setProject('p');
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(idle).toHaveBeenCalledTimes(3); // a project is set: normal polling takes over
+    store.dispose();
+    vi.useRealTimers();
+  });
+
+  it('refreshes the unreachable state on every failed check', async () => {
+    const getBoard = vi.fn().mockRejectedValue(new KanzoUnreachableError('http://x'));
+    const store = new BoardStore(fakeClient({ getBoard }), 'http://x');
+    const seen: number[] = [];
+    store.subscribe((s) => { if (s.kind === 'unreachable') seen.push(s.checkedAt); });
+    await store.setProject('p');
+    await store.refresh();
+    expect(seen).toHaveLength(2);
+  });
 });
