@@ -286,7 +286,11 @@
       saved.hidden = dirty || !savedNote;
     }
     const comment = document.getElementById('b-comment');
-    if (comment) comment.disabled = !edit.comment.trim();
+    if (comment) {
+      const has = edit.comment.trim() !== '';
+      comment.disabled = !has;
+      comment.className = has ? 'btn primary' : 'btn';
+    }
   }
 
   function closeDrawer() {
@@ -371,7 +375,7 @@
         onkeydown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendComment(); } },
       }, edit.comment),
       h('div', { class: 'actions' },
-        h('button', { id: 'b-comment', class: 'btn primary', disabled: !edit.comment.trim(), onclick: sendComment }, 'Comment')),
+        h('button', { id: 'b-comment', class: edit.comment.trim() ? 'btn primary' : 'btn', disabled: !edit.comment.trim(), onclick: sendComment }, 'Comment')),
       h('div', { class: 'danger-zone' },
         h('button', { class: 'btn danger', onclick: () => post({ type: 'delete', id: t.id }) }, 'Delete card')),
     )];

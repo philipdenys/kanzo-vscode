@@ -10,6 +10,17 @@
   --rule: color-mix(in srgb, var(--vscode-foreground) 20%, transparent);
   /* Only high-contrast themes define this; elsewhere no outline. */
   --edge: var(--vscode-contrastBorder, transparent);
+  /* Inputs: derived (not --vscode-input-background, which can equal the page
+     background) plus a real border, because inputs are controls. */
+  --field-bg: color-mix(in srgb, var(--vscode-foreground) 10%, var(--vscode-editor-background));
+  --field-border: color-mix(in srgb, var(--vscode-foreground) 35%, transparent);
+  --field-border-hover: color-mix(in srgb, var(--vscode-foreground) 55%, transparent);
+}
+/* High contrast themes already define strong input colours: use them. */
+.vscode-high-contrast, .vscode-high-contrast-light {
+  --field-bg: var(--vscode-input-background);
+  --field-border: var(--vscode-contrastBorder, var(--vscode-input-border, currentColor));
+  --field-border-hover: var(--vscode-contrastActiveBorder, var(--field-border));
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
@@ -119,13 +130,16 @@ button, input, textarea { font: inherit; color: inherit; }
 .empty { color: var(--vscode-descriptionForeground); padding: 6px 2px; font-size: 0.9em; }
 
 .add-form { padding: 0 8px 8px; display: flex; flex-direction: column; gap: 6px; }
-.add-form input, .field {
+.add-form input, .field, .title-field {
   width: 100%;
-  background: var(--vscode-input-background);
-  color: var(--vscode-input-foreground);
-  border: 1px solid var(--vscode-input-border, transparent);
+  background: var(--field-bg);
+  color: var(--vscode-foreground);
+  border: 1px solid var(--field-border);
   border-radius: 4px; padding: 4px 6px;
 }
+.add-form input:hover, .field:hover, .title-field:hover { border-color: var(--field-border-hover); }
+.add-form input:focus, .field:focus, .title-field:focus { border-color: var(--vscode-focusBorder); }
+::placeholder { color: var(--vscode-input-placeholderForeground, var(--vscode-descriptionForeground)); opacity: 1; }
 .add-form .row { display: flex; gap: 6px; }
 
 /* ---- centered messages ---- */
@@ -139,7 +153,7 @@ button, input, textarea { font: inherit; color: inherit; }
 }
 
 /* ---- detail drawer ---- */
-.drawer-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.25); }
+.drawer-backdrop { position: fixed; inset: 0; background: color-mix(in srgb, var(--vscode-editor-background) 60%, transparent); }
 .drawer {
   position: fixed; top: 0; right: 0; bottom: 0; width: min(480px, 100%);
   display: flex; flex-direction: column; gap: 10px;
@@ -161,9 +175,11 @@ button, input, textarea { font: inherit; color: inherit; }
 .id { color: var(--vscode-descriptionForeground); }
 
 /* ---- drawer polish ---- */
-.btn:disabled { opacity: 0.5; cursor: default; }
-.btn:disabled:hover { background: var(--vscode-button-secondaryBackground); }
-.btn.primary:disabled:hover { background: var(--vscode-button-background); }
+.btn:disabled, .btn.primary:disabled, .btn:disabled:hover, .btn.primary:disabled:hover {
+  cursor: default;
+  color: var(--vscode-disabledForeground, var(--vscode-descriptionForeground));
+  background: color-mix(in srgb, var(--vscode-foreground) 6%, transparent);
+}
 .drawer { gap: 8px; }
 .drawer .section-title { font-size: 1.05em; font-weight: 600; margin: 18px 0 2px; }
 .drawer label { margin-top: 6px; }
@@ -191,13 +207,7 @@ button, input, textarea { font: inherit; color: inherit; }
   border: 1px solid transparent; border-radius: 10px;
   padding: 1px 6px; text-transform: capitalize; cursor: pointer;
 }
-.title-field {
-  width: 100%; font-size: 1.3em; font-weight: 600; line-height: 1.3;
-  background: transparent; color: var(--vscode-foreground);
-  border: 1px solid transparent; border-radius: 4px; padding: 4px 6px; margin: 0 -6px; width: calc(100% + 12px);
-}
-.title-field:hover { border-color: var(--vscode-input-border, var(--rule)); }
-.title-field:focus { background: var(--vscode-input-background); border-color: var(--vscode-focusBorder); outline: none; }
+.title-field { font-size: 1.15em; font-weight: 600; line-height: 1.3; padding: 5px 8px; }
 .icon-btn { font-size: 1.3em; line-height: 1; }
 .saved-note { color: var(--vscode-descriptionForeground); font-size: 0.9em; align-self: center; }
 .drawer .section-title {
