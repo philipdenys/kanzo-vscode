@@ -49,6 +49,16 @@
         "command": "kanzo.task.delete",
         "title": "Delete Task",
         "category": "Kanzo"
+      },
+      {
+        "command": "kanzo.addTaskFromSelection",
+        "title": "Add Selection as Task",
+        "category": "Kanzo"
+      },
+      {
+        "command": "kanzo.addTaskFromTodo",
+        "title": "Add TODO on This Line as Task",
+        "category": "Kanzo"
       }
     ],
     "configuration": {
@@ -69,6 +79,11 @@
           "default": 2000,
           "minimum": 500,
           "description": "How often to check the server for changes."
+        },
+        "kanzo.todoCodeLens": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show an \"Add to Kanzo\" link above TODO, FIXME, HACK and XXX comments."
         }
       }
     },
@@ -119,6 +134,10 @@
         {
           "command": "kanzo.task.delete",
           "when": "false"
+        },
+        {
+          "command": "kanzo.addTaskFromSelection",
+          "when": "editorHasSelection"
         }
       ],
       "view/title": [
@@ -153,6 +172,13 @@
           "command": "kanzo.task.delete",
           "when": "view == kanzo.tasks && viewItem == kanzoTask",
           "group": "9_danger"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "kanzo.addTaskFromSelection",
+          "when": "editorHasSelection",
+          "group": "9_kanzo"
         }
       ]
     }

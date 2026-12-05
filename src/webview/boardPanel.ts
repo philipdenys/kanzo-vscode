@@ -96,7 +96,8 @@ export class BoardPanel {
       case 'copyCommand':
         return copyCommand(msg.which);
       case 'create':
-        return this.store.createTask(msg.title, msg.status);
+        await this.store.createTask(msg.title, msg.status);
+        return;
       case 'update':
         await this.store.updateTask(msg.id, { title: msg.title, description: msg.description });
         return this.sendDetail(msg.id);

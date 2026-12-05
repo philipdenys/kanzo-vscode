@@ -6,6 +6,7 @@ import type { Project } from './api/types';
 import { maybeShowFirstRunHelp, showGetStarted } from './onboarding';
 import { TaskNode, TaskTreeProvider } from './views/taskTree';
 import { statusLabel } from './views/taskGroups';
+import { parseTodoLine, sourceRef, taskFromSelection, taskFromTodo, type NewTask } from './editor/taskFromText';
 
 const PROJECT_KEY = 'kanzo.project';
 
@@ -159,6 +160,67 @@ export function activate(context: vscode.ExtensionContext): void {
       if (ok !== 'Delete') return;
       try { await store.deleteTask(task.id); }
       catch (err) { void vscode.window.showErrorMessage(`Kanzo: ${err instanceof Error ? err.message : String(err)}`); }
+    }),
+  );
+
+  // ---- add tasks from the editor ----
+
+  /** `src/a.ts:12`; a file outside the workspace is shown by name only (no absolute paths in tasks). */
+  function refFor(doc: vscode.TextDocument, line: number): string {
+    const rel = vscode.workspace.asRelativePath(doc.uri, false);
+    const path = rel === doc.uri.fsPath || rel.startsWith('/') ? (doc.uri.path.split('/').pop() ?? rel) : rel;
+    return sourceRef(path, line + 1);
+  }
+
+  async function addTask(task: NewTask | undefined, emptyMessage: string): Promise<void> {
+    if (!task) { void vscode.window.showInformationMessage(emptyMessage); return; }
+    if (!store.getProject()) {
+      const pick = await vscode.window.showWarningMessage('Kanzo: no project selected.', 'Select Project');
+      if (pick) await vscode.commands.executeCommand('kanzo.selectProject');
+      if (!store.getProject()) return;
+    }
+    try {
+      const created = await store.createTask(task.title, 'todo', task.description);
+      const open = await vscode.window.showInformationMessage(`Kanzo: added #${created.id} "${task.title}"`, 'Open Board');
+      if (open) await vscode.commands.executeCommand('kanzo.openBoard');
+    } catch (err) {
+      void vscode.window.showErrorMessage(`Kanzo: could not add the task. ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  const todoLens: vscode.CodeLensProvider = {
+    provideCodeLenses(doc) {
+      if (!config().get<boolean>('todoCodeLens', true) || doc.lineCount > 20000) return [];
+      const lenses: vscode.CodeLens[] = [];
+      for (let i = 0; i < doc.lineCount; i++) {
+        const text = doc.lineAt(i).text;
+        if (text.length < 400 && parseTodoLine(text) !== undefined) {
+          lenses.push(new vscode.CodeLens(new vscode.Range(i, 0, i, 0), {
+            title: '$(add) Add to Kanzo',
+            command: 'kanzo.addTaskFromTodo',
+            arguments: [doc.uri, i],
+          }));
+        }
+      }
+      return lenses;
+    },
+  };
+
+  context.subscriptions.push(
+    vscode.languages.registerCodeLensProvider({ scheme: 'file' }, todoLens),
+    vscode.commands.registerCommand('kanzo.addTaskFromSelection', async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) return;
+      const text = editor.document.getText(editor.selection);
+      await addTask(taskFromSelection(text, refFor(editor.document, editor.selection.start.line)), 'Select some text first.');
+    }),
+    vscode.commands.registerCommand('kanzo.addTaskFromTodo', async (uri?: vscode.Uri, line?: number) => {
+      // From the CodeLens we get the line; from the palette use the cursor line.
+      const editor = vscode.window.activeTextEditor;
+      const doc = uri ? await vscode.workspace.openTextDocument(uri) : editor?.document;
+      const at = line ?? editor?.selection.active.line;
+      if (!doc || at === undefined) return;
+      await addTask(taskFromTodo(doc.lineAt(at).text, refFor(doc, at)), 'No TODO, FIXME, HACK or XXX comment on this line.');
     }),
   );
 

@@ -89,11 +89,12 @@ export class BoardStore {
 
   // ---- Mutations: call the server, then refetch so every view agrees ----
 
-  async createTask(title: string, status: Task['status'] = 'todo'): Promise<void> {
+  async createTask(title: string, status: Task['status'] = 'todo', description?: string): Promise<Task> {
     const project = this.requireProject();
-    const task = await this.client.createTask({ project, title });
+    const task = await this.client.createTask({ project, title, ...(description ? { description } : {}) });
     if (status !== 'todo') await this.client.moveTask(task.id, { status });
     await this.refresh();
+    return task;
   }
 
   async updateTask(id: number, body: UpdateTaskBody): Promise<void> {

@@ -108,4 +108,21 @@ describe('BoardStore', () => {
     await store.refresh();
     expect(seen).toHaveLength(2);
   });
+
+  it('passes a description to createTask and returns the new task', async () => {
+    const client = fakeClient();
+    const store = new BoardStore(client, 'http://x');
+    await store.setProject('p');
+    const task = await store.createTask('t', 'todo', 'details');
+    expect(client.createTask).toHaveBeenCalledWith({ project: 'p', title: 't', description: 'details' });
+    expect(task).toMatchObject({ id: 9 });
+  });
+
+  it('omits an empty description', async () => {
+    const client = fakeClient();
+    const store = new BoardStore(client, 'http://x');
+    await store.setProject('p');
+    await store.createTask('t');
+    expect(client.createTask).toHaveBeenCalledWith({ project: 'p', title: 't' });
+  });
 });
