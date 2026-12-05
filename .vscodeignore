@@ -6,3 +6,8 @@ esbuild.mjs
 tsconfig.json
 PLAN.md
 **/*.map
+scripts/**
+.husky/**
+dist-release/**
+commitlint.config.cjs
+.versionrc.json
