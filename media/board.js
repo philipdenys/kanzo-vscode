@@ -22,6 +22,26 @@
   }
   const post = (msg) => vscode.postMessage(msg);
 
+  /** "just now", "5 min ago", "3 h ago", "2 d ago", else a short date. */
+  function relTime(iso) {
+    const secs = (Date.now() - new Date(iso).getTime()) / 1000;
+    if (secs < 60) return 'just now';
+    if (secs < 3600) return Math.floor(secs / 60) + ' min ago';
+    if (secs < 86400) return Math.floor(secs / 3600) + ' h ago';
+    if (secs < 7 * 86400) return Math.floor(secs / 86400) + ' d ago';
+    return new Date(iso).toLocaleDateString();
+  }
+
+  /** Comment text as DOM nodes with clickable links (opened by the extension host). */
+  function linkedText(text) {
+    return window.KanzoLinkify.linkify(text).map((tok) => tok.url
+      ? h('a', {
+          href: tok.url, title: tok.url,
+          onclick: (e) => { e.preventDefault(); post({ type: 'openLink', url: tok.url }); },
+        }, tok.text)
+      : tok.text);
+  }
+
   // ---- UI state that must survive re-renders ----
   let state = { kind: 'idle' };
   let lastRendered = null; // "<project>|<changes>" of the last full render
@@ -208,6 +228,16 @@
   let base = { title: '', description: '' }; // server values the edit started from
   let confirmDiscard = false; // showing the "unsaved changes" bar
   let closeAfterSave = false;
+  let savePending = false; // a save was sent, waiting for the server's answer
+  let savedNote = false; // show "✓ Saved" (only after an actual save)
+  let savedTimer;
+
+  /** Show "✓ Saved" briefly after a save. */
+  function flashSaved() {
+    savedNote = true;
+    clearTimeout(savedTimer);
+    savedTimer = setTimeout(() => { savedNote = false; syncButtons(); }, 2000);
+  }
   let detailChanges = null; // board.changes when detail was last fetched
 
   function openTask(id) {
@@ -215,6 +245,9 @@
     detail = null;
     confirmDiscard = false;
     closeAfterSave = false;
+    savePending = false;
+    savedNote = false;
+    clearTimeout(savedTimer);
     edit = { id: null, title: '', description: '', comment: '' };
     post({ type: 'openTask', id });
     render(true);
@@ -234,11 +267,12 @@
   function syncButtons() {
     if (!detail) return;
     const save = document.getElementById('b-save');
-    if (save) {
+    const saved = document.getElementById('s-saved');
+    if (save && saved) {
       const dirty = taskDirty();
-      save.disabled = !dirty;
-      save.textContent = dirty ? 'Save' : 'Saved';
-      save.className = dirty ? 'btn primary' : 'btn';
+      if (dirty) savedNote = false;
+      save.hidden = !dirty;
+      saved.hidden = dirty || !savedNote;
     }
     const comment = document.getElementById('b-comment');
     if (comment) comment.disabled = !edit.comment.trim();
@@ -259,13 +293,14 @@
     if (!detail) {
       return [backdrop, h('aside', { class: 'drawer', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Task' },
         h('div', { class: 'top' }, h('span', { class: 'id' }, '#' + openId), h('span', { class: 'spacer' }),
-          h('button', { class: 'btn', onclick: closeDrawer }, 'Close')),
+          h('button', { class: 'icon-btn', title: 'Close', 'aria-label': 'Close', onclick: closeDrawer }, '×')),
         h('div', { class: 'empty' }, 'Loading…'))];
     }
     const t = detail.task;
     const dirty = taskDirty();
     const saveTask = () => {
       if (!edit.title.trim()) { closeAfterSave = false; return showError('Title cannot be empty'); }
+      savePending = true;
       post({ type: 'update', id: t.id, title: edit.title, description: edit.description });
     };
     const discardBar = confirmDiscard && h('div', { class: 'discard-bar', role: 'alertdialog', 'aria-label': 'Unsaved changes' },
@@ -286,14 +321,17 @@
       discardBar,
       toast && h('div', { class: 'toast', role: 'alert' }, toast),
       h('div', { class: 'top' },
-        h('span', { class: 'id' }, '#' + t.id + ' · ' + t.status),
+        h('select', {
+          class: 'chip', 'aria-label': 'Status', title: 'Move to another column',
+          onchange: (e) => post({ type: 'move', id: t.id, status: e.target.value }),
+        }, state.board.statuses.map((st) => h('option', { value: st, selected: st === t.status }, st))),
+        h('span', { class: 'id' }, '#' + t.id),
         h('span', { class: 'spacer' }),
-        h('button', { class: 'btn danger', onclick: () => post({ type: 'delete', id: t.id }) }, 'Delete'),
-        h('button', { class: 'btn', onclick: requestClose }, 'Close'),
+        h('button', { class: 'icon-btn', title: 'Close (Esc)', 'aria-label': 'Close', onclick: requestClose }, '×'),
       ),
-      h('label', { for: 'f-title' }, 'Title'),
       h('input', {
-        id: 'f-title', class: 'field', type: 'text', maxlength: 500, 'data-field': 'title', value: edit.title,
+        id: 'f-title', class: 'title-field', type: 'text', maxlength: 500, 'aria-label': 'Title',
+        'data-field': 'title', value: edit.title,
         oninput: (e) => { edit.title = e.target.value; syncButtons(); },
         onkeydown: (e) => { if (e.key === 'Enter') saveTask(); },
       }),
@@ -302,19 +340,29 @@
         id: 'f-desc', class: 'field', 'data-field': 'description',
         oninput: (e) => { edit.description = e.target.value; syncButtons(); },
       }, edit.description),
-      h('div', { class: 'actions' }, h('button', { id: 'b-save', class: dirty ? 'btn primary' : 'btn', disabled: !dirty, onclick: saveTask }, dirty ? 'Save' : 'Saved')),
+      h('div', { class: 'actions' },
+        h('button', { id: 'b-save', class: 'btn primary', hidden: !dirty, onclick: saveTask }, 'Save'),
+        h('span', { id: 's-saved', class: 'saved-note', hidden: dirty || !savedNote }, '✓ Saved'),
+      ),
       h('h2', { class: 'section-title' }, 'Comments (' + detail.comments.length + ')'),
-      h('div', { class: 'comments' }, detail.comments.map((c) =>
-        h('div', { class: 'comment' },
-          h('div', { class: 'who' }, c.author + ' · ' + new Date(c.created_at).toLocaleString()),
-          h('div', { class: 'text' }, c.body)))),
-      h('label', { for: 'f-comment' }, 'Add a comment (Ctrl/Cmd+Enter to send)'),
+      h('div', { class: 'comments' },
+        detail.comments.length === 0 && h('div', { class: 'empty' }, 'No comments yet'),
+        detail.comments.map((c) =>
+          h('div', { class: 'comment' },
+            h('div', { class: 'who' },
+              h('strong', {}, c.author), ' ',
+              h('time', { datetime: c.created_at, title: new Date(c.created_at).toLocaleString() }, relTime(c.created_at))),
+            h('div', { class: 'text' }, linkedText(c.body))))),
       h('textarea', {
         id: 'f-comment', class: 'field small', 'data-field': 'comment', rows: 3,
+        'aria-label': 'Add a comment', placeholder: 'Add a comment (Ctrl/Cmd+Enter to send)',
         oninput: (e) => { edit.comment = e.target.value; syncButtons(); },
         onkeydown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendComment(); } },
       }, edit.comment),
-      h('div', { class: 'actions' }, h('button', { id: 'b-comment', class: 'btn primary', disabled: !edit.comment.trim(), onclick: sendComment }, 'Comment')),
+      h('div', { class: 'actions' },
+        h('button', { id: 'b-comment', class: 'btn primary', disabled: !edit.comment.trim(), onclick: sendComment }, 'Comment')),
+      h('div', { class: 'danger-zone' },
+        h('button', { class: 'btn danger', onclick: () => post({ type: 'delete', id: t.id }) }, 'Delete card')),
     )];
   }
 
@@ -324,7 +372,7 @@
       if (confirmDiscard) { confirmDiscard = false; render(true); } else requestClose();
     } else if (e.key === 'Tab') {
       // Keep focus inside the drawer while it is open.
-      const items = [...app.querySelectorAll('.drawer button:not([disabled]), .drawer input, .drawer textarea')];
+      const items = [...app.querySelectorAll('.drawer button:not([disabled]):not([hidden]), .drawer input, .drawer textarea, .drawer select, .drawer a')];
       if (items.length === 0) return;
       const first = items[0];
       const last = items[items.length - 1];
@@ -424,6 +472,7 @@
           if (edit.description === base.description) edit.description = detail.task.description;
         }
         base = { title: detail.task.title, description: detail.task.description };
+        if (savePending && !taskDirty()) { savePending = false; flashSaved(); }
         if (closeAfterSave && !taskDirty()) { closeDrawer(); break; }
         render(true);
         break;
@@ -433,6 +482,7 @@
         break;
       case 'error':
         closeAfterSave = false;
+        savePending = false;
         showError(msg.message);
         break;
     }

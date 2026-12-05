@@ -81,6 +81,13 @@ export class BoardPanel {
         return this.sendDetail(msg.id);
       case 'openTask':
         return this.sendDetail(msg.id);
+      case 'openLink': {
+        const uri = vscode.Uri.parse(msg.url);
+        // Local files open in the editor; web links open in the browser.
+        if (uri.scheme === 'file') await vscode.commands.executeCommand('vscode.open', uri);
+        else await vscode.env.openExternal(uri);
+        return;
+      }
       case 'delete': {
         // confirm() is not available in webviews, so ask from the host.
         const ok = await vscode.window.showWarningMessage(`Delete task #${msg.id}?`, { modal: true }, 'Delete');
@@ -101,6 +108,7 @@ export class BoardPanel {
     const nonce = crypto.randomBytes(16).toString('base64');
     const css = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'board.css'));
     const js = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'board.js'));
+    const linkJs = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'linkify.js'));
     const dropJs = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'drop.js'));
     const csp = [
       "default-src 'none'",
@@ -118,6 +126,7 @@ export class BoardPanel {
 </head>
 <body>
 <div id="app"></div>
+<script nonce="${nonce}" src="${linkJs}"></script>
 <script nonce="${nonce}" src="${dropJs}"></script>
 <script nonce="${nonce}" src="${js}"></script>
 </body>

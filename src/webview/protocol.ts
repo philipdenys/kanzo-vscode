@@ -12,7 +12,8 @@ export type WebviewMessage =
   | { type: 'move'; id: number; status: Status; before?: number }
   | { type: 'comment'; id: number; body: string }
   | { type: 'delete'; id: number }
-  | { type: 'openTask'; id: number };
+  | { type: 'openTask'; id: number }
+  | { type: 'openLink'; url: string };
 
 const isId = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0;
 const isStatus = (v: unknown): v is Status => typeof v === 'string' && STATUSES.includes(v);
@@ -58,6 +59,8 @@ export function parseWebviewMessage(raw: unknown): WebviewMessage | undefined {
     case 'delete':
     case 'openTask':
       return isId(m.id) ? { type: m.type, id: m.id } : undefined;
+    case 'openLink':
+      return isText(m.url, 2000) && /^(https?|file):\/\//i.test(m.url) ? { type: 'openLink', url: m.url } : undefined;
     default:
       return undefined;
   }
