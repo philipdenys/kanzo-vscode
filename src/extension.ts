@@ -1,14 +1,16 @@
 import * as vscode from 'vscode';
-import { KanzoApiError, KanzoClient } from './api/client';
+import { KanzoApiError, KanzoClient, KanzoUnreachableError } from './api/client';
 import { BoardStore } from './store/boardStore';
 import { BoardPanel } from './webview/boardPanel';
 import type { Project } from './api/types';
+import { maybeShowFirstRunHelp, showGetStarted } from './onboarding';
 
 const PROJECT_KEY = 'kanzo.project';
 
 export function activate(context: vscode.ExtensionContext): void {
   const config = () => vscode.workspace.getConfiguration('kanzo');
-  const url = config().get<string>('url', 'http://localhost:4242');
+  // A blank setting would give requests with no host: fall back to the default.
+  const url = (config().get<string>('url') ?? '').trim() || 'http://localhost:4242';
   const client = new KanzoClient(url);
   const store = new BoardStore(client, url);
   context.subscriptions.push({ dispose: () => store.dispose() });
@@ -53,6 +55,7 @@ export function activate(context: vscode.ExtensionContext): void {
     } catch (err) {
       store.reportError(err); // shows the "not reachable" / error state in the board
       if (err instanceof KanzoApiError) void vscode.window.showErrorMessage(`Kanzo: ${err.message}`);
+      if (err instanceof KanzoUnreachableError) void maybeShowFirstRunHelp(context, url);
     }
   }
 
@@ -75,6 +78,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand('kanzo.openBoard', openBoard),
     vscode.commands.registerCommand('kanzo.refresh', retry),
+    vscode.commands.registerCommand('kanzo.getStarted', () => showGetStarted('Kanzo Board needs a running Kanzo server.')),
     vscode.commands.registerCommand('kanzo.selectProject', async () => {
       await useProject(true);
       store.startPolling(Math.max(500, config().get<number>('pollIntervalMs', 2000)));

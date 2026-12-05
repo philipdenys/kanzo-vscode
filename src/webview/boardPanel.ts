@@ -1,6 +1,7 @@
 import * as crypto from 'node:crypto';
 import * as vscode from 'vscode';
 import { BoardStore } from '../store/boardStore';
+import { copyCommand } from '../onboarding';
 import { parseWebviewMessage, type WebviewMessage } from './protocol';
 
 export interface PanelHooks {
@@ -69,6 +70,11 @@ export class BoardPanel {
         return this.hooks.onRetry();
       case 'selectProject':
         return this.hooks.onSelectProject();
+      case 'openSettings':
+        await vscode.commands.executeCommand('workbench.action.openSettings', 'kanzo.url');
+        return;
+      case 'copyCommand':
+        return copyCommand(msg.which);
       case 'create':
         return this.store.createTask(msg.title, msg.status);
       case 'update':

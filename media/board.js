@@ -130,8 +130,26 @@
         return [center(
           h('strong', {}, 'Kanzo is not reachable'),
           h('div', {}, 'Could not connect to ', h('code', {}, state.url), '.'),
-          h('div', {}, 'Start it with ', h('code', {}, 'kanzo --no-open'), ', then retry.'),
-          h('div', {}, h('button', { class: 'btn primary', onclick: () => post({ type: 'retry' }) }, 'Retry')),
+          h('div', { class: 'guide' },
+            h('h2', {}, 'Already installed?'),
+            h('div', {}, 'Start it, then press Retry:'),
+            h('div', { class: 'cmd' }, h('code', {}, 'kanzo --no-open'),
+              h('button', { class: 'btn', onclick: () => post({ type: 'copyCommand', which: 'start' }) }, 'Copy')),
+          ),
+          h('div', { class: 'guide' },
+            h('h2', {}, 'Don\'t have Kanzo yet?'),
+            h('div', {}, 'Install it (macOS and Linux), or ', h('code', {}, 'brew install kanzo'), ':'),
+            h('div', { class: 'cmd' },
+              h('code', {}, 'curl -LsSf https://github.com/emanuele-em/kanzo/releases/latest/download/kanzo-installer.sh | sh'),
+              h('button', { class: 'btn', onclick: () => post({ type: 'copyCommand', which: 'install' }) }, 'Copy')),
+            h('div', {}, h('a', {
+              href: 'https://github.com/emanuele-em/kanzo#install', title: 'Install page, including Windows',
+              onclick: (e) => { e.preventDefault(); post({ type: 'openLink', url: 'https://github.com/emanuele-em/kanzo#install' }); },
+            }, 'Open the install page (Windows and other options)')),
+          ),
+          h('div', { class: 'actions' },
+            h('button', { class: 'btn primary', onclick: () => post({ type: 'retry' }) }, 'Retry'),
+            h('button', { class: 'btn', onclick: () => post({ type: 'openSettings' }) }, 'Change URL')),
         )];
       case 'error':
         return [center(

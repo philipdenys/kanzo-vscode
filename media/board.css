@@ -278,3 +278,15 @@ button, input, textarea { font: inherit; color: inherit; }
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
+
+/* ---- onboarding / offline guide (card 39) ---- */
+.center .guide {
+  width: min(560px, 100%); text-align: left;
+  background: var(--column-bg); border-radius: var(--radius); padding: 10px 14px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.guide h2 { font-size: 1em; margin: 0; }
+.guide .cmd { display: flex; gap: 8px; align-items: center; }
+.guide .cmd code { flex: 1; min-width: 0; word-break: break-all; }
+.guide a { color: var(--vscode-textLink-foreground); }
+.center .actions { display: flex; gap: 8px; }

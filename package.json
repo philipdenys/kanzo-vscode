@@ -26,6 +26,10 @@
       {
         "command": "kanzo.selectProject",
         "title": "Kanzo: Select Project"
+      },
+      {
+        "command": "kanzo.getStarted",
+        "title": "Kanzo: Get Started (install and start Kanzo)"
       }
     ],
     "configuration": {

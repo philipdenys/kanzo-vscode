@@ -13,6 +13,8 @@ describe('parseWebviewMessage', () => {
     expect(parseWebviewMessage({ type: 'move', id: 3, status: 'backlog' })).toEqual({
       type: 'move', id: 3, status: 'backlog', before: undefined,
     });
+    expect(parseWebviewMessage({ type: 'openSettings' })).toEqual({ type: 'openSettings' });
+    expect(parseWebviewMessage({ type: 'copyCommand', which: 'start' })).toEqual({ type: 'copyCommand', which: 'start' });
     expect(parseWebviewMessage({ type: 'openLink', url: 'https://a.b/c' })).toEqual({ type: 'openLink', url: 'https://a.b/c' });
     expect(parseWebviewMessage({ type: 'openLink', url: 'file:///a/b.md' })).toEqual({ type: 'openLink', url: 'file:///a/b.md' });
     expect(parseWebviewMessage({ type: 'update', id: 3, title: 'x' })).toEqual({ type: 'update', id: 3, title: 'x' });
@@ -35,6 +37,8 @@ describe('parseWebviewMessage', () => {
       { type: 'openLink', url: 'javascript:alert(1)' },
       { type: 'openLink', url: 'vscode://x' },
       { type: 'openLink' },
+      { type: 'copyCommand', which: 'rm -rf /' },
+      { type: 'copyCommand' },
     ]) {
       expect(parseWebviewMessage(bad)).toBeUndefined();
     }
