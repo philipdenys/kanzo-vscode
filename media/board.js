@@ -29,6 +29,9 @@
   let draft = ''; // text in that add-form
   let toast = '';
   let toastTimer;
+  let focusAddForm = false; // focus the add-form input on the next render only
+  let focusTitle = false; // focus the drawer title on the next render only
+  let returnFocusId = null; // card to refocus after the drawer closes
 
   function showError(message) {
     toast = message;
@@ -51,19 +54,46 @@
     } else {
       lastRendered = null;
     }
+    // Remember focus and scroll positions: the whole tree is rebuilt below.
     const active = document.activeElement;
     const focusField = active && active.dataset ? active.dataset.field : undefined;
     const selStart = active && 'selectionStart' in active ? active.selectionStart : null;
+    const fieldScroll = active && 'scrollTop' in active ? active.scrollTop : 0;
+    const scroll = {
+      board: [app.querySelector('.board')?.scrollLeft ?? 0, app.querySelector('.board')?.scrollTop ?? 0],
+      cols: [...app.querySelectorAll('.cards')].map((el) => el.scrollTop),
+      drawer: app.querySelector('.drawer')?.scrollTop ?? 0,
+    };
     app.replaceChildren(...view());
-    if (focusField) {
+    const board = app.querySelector('.board');
+    if (board) { board.scrollLeft = scroll.board[0]; board.scrollTop = scroll.board[1]; }
+    app.querySelectorAll('.cards').forEach((el, i) => { el.scrollTop = scroll.cols[i] ?? 0; });
+    const drawer = app.querySelector('.drawer');
+    if (drawer) drawer.scrollTop = scroll.drawer;
+
+    if (focusAddForm) {
+      focusAddForm = false;
+      const input = app.querySelector('.add-form input');
+      if (input) { input.focus(); input.setSelectionRange(draft.length, draft.length); }
+    } else if (focusTitle) {
+      focusTitle = false;
+      app.querySelector('#f-title')?.focus();
+    } else if (returnFocusId !== null) {
+      const back = app.querySelector('.card[data-id="' + returnFocusId + '"]');
+      if (back) {
+        back.focus();
+        // :focus-visible does not show after a mouse click, so mark it ourselves.
+        back.classList.add('focus-return');
+        back.addEventListener('blur', () => back.classList.remove('focus-return'), { once: true });
+      }
+      returnFocusId = null;
+    } else if (focusField) {
       const el = app.querySelector('[data-field="' + focusField + '"]');
       if (el) {
         el.focus();
         if (selStart !== null && el.setSelectionRange) el.setSelectionRange(selStart, selStart);
+        el.scrollTop = fieldScroll;
       }
-    } else if (adding) {
-      const input = app.querySelector('.add-form input');
-      if (input) { input.focus(); input.setSelectionRange(draft.length, draft.length); }
     }
     afterRender();
   }
@@ -100,7 +130,7 @@
   function header() {
     return h('div', { class: 'header' },
       h('h1', {}, state.project),
-      toast && h('span', { class: 'toast', role: 'alert' }, toast),
+      toast && openId === null && h('span', { class: 'toast', role: 'alert' }, toast),
       h('span', { class: 'spacer' }),
       h('button', { class: 'btn', onclick: () => post({ type: 'selectProject' }) }, 'Switch project'),
       h('button', { class: 'btn', onclick: () => post({ type: 'retry' }) }, 'Refresh'),
@@ -123,7 +153,7 @@
         h('span', { class: 'spacer' }),
         h('button', {
           class: 'icon-btn', title: 'Add card', 'aria-label': 'Add card to ' + status,
-          onclick: () => { adding = status; draft = ''; render(true); },
+          onclick: () => { if (adding === null) draft = ''; adding = status; focusAddForm = true; render(true); },
         }, '+'),
       ),
       adding === status && addForm(status),
@@ -144,7 +174,7 @@
     const cancel = () => { adding = null; draft = ''; render(true); };
     return h('form', { class: 'add-form', onsubmit: (e) => { e.preventDefault(); submit(); } },
       h('input', {
-        type: 'text', placeholder: 'Card title', maxlength: 500, 'aria-label': 'Card title', value: draft,
+        type: 'text', placeholder: 'Card title', maxlength: 500, 'aria-label': 'Card title', 'data-field': 'add', value: draft,
         oninput: (e) => { draft = e.target.value; },
         onkeydown: (e) => { if (e.key === 'Escape') cancel(); },
       }),
@@ -175,12 +205,29 @@
   let detail = null; // TaskDetailResponse for openId, once loaded
   let edit = { id: null, title: '', description: '', comment: '' }; // unsaved text
 
+  let base = { title: '', description: '' }; // server values the edit started from
+  let confirmDiscard = false; // showing the "unsaved changes" bar
+  let closeAfterSave = false;
+  let detailChanges = null; // board.changes when detail was last fetched
+
   function openTask(id) {
     openId = id;
     detail = null;
+    confirmDiscard = false;
+    closeAfterSave = false;
     edit = { id: null, title: '', description: '', comment: '' };
     post({ type: 'openTask', id });
     render(true);
+  }
+
+  const taskDirty = () =>
+    !!detail && edit.id === openId && (edit.title !== detail.task.title || edit.description !== detail.task.description);
+  const hasUnsaved = () => taskDirty() || (edit.id === openId && edit.comment.trim() !== '');
+
+  /** Close, but ask first when there is text that would be lost. */
+  function requestClose() {
+    if (openId !== null && hasUnsaved()) { confirmDiscard = true; render(true); return; }
+    closeDrawer();
   }
 
   /** Update Save/Comment buttons while typing, without re-rendering (keeps focus). */
@@ -188,7 +235,7 @@
     if (!detail) return;
     const save = document.getElementById('b-save');
     if (save) {
-      const dirty = edit.title !== detail.task.title || edit.description !== detail.task.description;
+      const dirty = taskDirty();
       save.disabled = !dirty;
       save.textContent = dirty ? 'Save' : 'Saved';
       save.className = dirty ? 'btn primary' : 'btn';
@@ -198,26 +245,36 @@
   }
 
   function closeDrawer() {
+    returnFocusId = openId;
     openId = null;
     detail = null;
+    confirmDiscard = false;
+    closeAfterSave = false;
     render(true);
   }
 
   function drawerView() {
     if (openId === null) return [];
-    const backdrop = h('div', { class: 'drawer-backdrop', onclick: closeDrawer });
+    const backdrop = h('div', { class: 'drawer-backdrop', onclick: requestClose });
     if (!detail) {
-      return [backdrop, h('aside', { class: 'drawer', role: 'dialog', 'aria-label': 'Task' },
+      return [backdrop, h('aside', { class: 'drawer', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Task' },
         h('div', { class: 'top' }, h('span', { class: 'id' }, '#' + openId), h('span', { class: 'spacer' }),
           h('button', { class: 'btn', onclick: closeDrawer }, 'Close')),
         h('div', { class: 'empty' }, 'Loading…'))];
     }
     const t = detail.task;
-    const dirty = edit.title !== t.title || edit.description !== t.description;
+    const dirty = taskDirty();
     const saveTask = () => {
-      if (!edit.title.trim()) return showError('Title cannot be empty');
+      if (!edit.title.trim()) { closeAfterSave = false; return showError('Title cannot be empty'); }
       post({ type: 'update', id: t.id, title: edit.title, description: edit.description });
     };
+    const discardBar = confirmDiscard && h('div', { class: 'discard-bar', role: 'alertdialog', 'aria-label': 'Unsaved changes' },
+      h('span', {}, 'You have unsaved changes.'),
+      h('span', { class: 'spacer' }),
+      dirty && h('button', { class: 'btn primary', onclick: () => { closeAfterSave = true; saveTask(); } }, 'Save & close'),
+      h('button', { class: 'btn danger', onclick: closeDrawer }, 'Discard'),
+      h('button', { class: 'btn', onclick: () => { confirmDiscard = false; render(true); } }, 'Keep editing'),
+    );
     const sendComment = () => {
       const body = edit.comment.trim();
       if (!body) return;
@@ -225,12 +282,14 @@
       post({ type: 'comment', id: t.id, body });
       render(true);
     };
-    return [backdrop, h('aside', { class: 'drawer', role: 'dialog', 'aria-label': 'Task ' + t.id },
+    return [backdrop, h('aside', { class: 'drawer', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Task ' + t.id },
+      discardBar,
+      toast && h('div', { class: 'toast', role: 'alert' }, toast),
       h('div', { class: 'top' },
         h('span', { class: 'id' }, '#' + t.id + ' · ' + t.status),
         h('span', { class: 'spacer' }),
         h('button', { class: 'btn danger', onclick: () => post({ type: 'delete', id: t.id }) }, 'Delete'),
-        h('button', { class: 'btn', onclick: closeDrawer }, 'Close'),
+        h('button', { class: 'btn', onclick: requestClose }, 'Close'),
       ),
       h('label', { for: 'f-title' }, 'Title'),
       h('input', {
@@ -260,7 +319,20 @@
   }
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && openId !== null) closeDrawer();
+    if (openId === null) return;
+    if (e.key === 'Escape') {
+      if (confirmDiscard) { confirmDiscard = false; render(true); } else requestClose();
+    } else if (e.key === 'Tab') {
+      // Keep focus inside the drawer while it is open.
+      const items = [...app.querySelectorAll('.drawer button:not([disabled]), .drawer input, .drawer textarea')];
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const cur = document.activeElement;
+      if (!app.querySelector('.drawer')?.contains(cur)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && cur === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && cur === last) { e.preventDefault(); first.focus(); }
+    }
   });
 
   // ---- drag and drop between and within columns ----
@@ -277,6 +349,17 @@
     }
   }
 
+  /** Always release the drag lock: otherwise renders stay blocked. */
+  function endDrag() {
+    if (dragId === null) return;
+    dragId = null;
+    clearMarks();
+    app.querySelectorAll('.dragging').forEach((el) => el.classList.remove('dragging'));
+    if (pendingRender) { pendingRender = false; render(true); }
+  }
+  window.addEventListener('drop', endDrag);
+  window.addEventListener('dragend', endDrag);
+
   function afterRender() {
     for (const cardEl of app.querySelectorAll('.card')) {
       cardEl.addEventListener('dragstart', (e) => {
@@ -285,12 +368,7 @@
         e.dataTransfer.effectAllowed = 'move';
         e.dataTransfer.setData('text/plain', String(dragId));
       });
-      cardEl.addEventListener('dragend', () => {
-        dragId = null;
-        clearMarks();
-        cardEl.classList.remove('dragging');
-        if (pendingRender) { pendingRender = false; render(true); }
-      });
+      cardEl.addEventListener('dragend', endDrag);
     }
     for (const col of app.querySelectorAll('.column')) {
       col.addEventListener('dragover', (e) => {
@@ -313,8 +391,8 @@
         const before = window.KanzoDrop.pickBefore(cardsOf(col), e.clientY, dragId);
         const msg = { type: 'move', id: dragId, status: col.dataset.status };
         if (before !== undefined) msg.before = before;
-        clearMarks();
         post(msg);
+        endDrag();
       });
     }
   }
@@ -326,21 +404,35 @@
     switch (msg.type) {
       case 'state':
         state = msg.state;
+        // The open task may have changed elsewhere: refetch its detail.
+        if (openId !== null && state.kind === 'ready' && state.board.changes !== detailChanges) {
+          detailChanges = state.board.changes;
+          post({ type: 'openTask', id: openId });
+        }
         render(false);
         break;
-      case 'detail':
+      case 'detail': {
         if (msg.detail.task.id !== openId) break;
+        const first = edit.id !== openId;
         detail = msg.detail;
-        // Keep unsaved edits; only initialise when this task was just opened.
-        if (edit.id !== openId) {
+        if (first) {
           edit = { id: openId, title: detail.task.title, description: detail.task.description, comment: '' };
+          focusTitle = true;
+        } else {
+          // Adopt remote changes only in fields the user has not touched.
+          if (edit.title === base.title) edit.title = detail.task.title;
+          if (edit.description === base.description) edit.description = detail.task.description;
         }
+        base = { title: detail.task.title, description: detail.task.description };
+        if (closeAfterSave && !taskDirty()) { closeDrawer(); break; }
         render(true);
         break;
+      }
       case 'deleted':
         if (msg.id === openId) closeDrawer();
         break;
       case 'error':
+        closeAfterSave = false;
         showError(msg.message);
         break;
     }
