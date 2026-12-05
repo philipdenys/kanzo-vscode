@@ -2,19 +2,19 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
-## [1.1.0](///compare/v1.0.0...v1.1.0) (2026-12-05)
+## [1.1.0](https://github.com/philipdenys/kanzo-vscode/compare/v1.0.0...v1.1.0) (2026-12-05)
 
 ### Features
 
-* add a sidebar task tree 1a912a9
-* add tasks from the editor 3dd671c
-* apply kanzo.url and poll interval changes without a reload f50ea32
-* quick add, move, drag and drop and status colours in the sidebar 3a3805b
-* show the status bar count from startup 766e8ab
+* add a sidebar task tree ([343da6c](https://github.com/philipdenys/kanzo-vscode/commit/343da6cbb38bb3ad46b72a84713d36fcb53131a8))
+* add tasks from the editor ([3795116](https://github.com/philipdenys/kanzo-vscode/commit/37951160b439bcee52f29737517cd5d75845b7e8))
+* apply kanzo.url and poll interval changes without a reload ([15a8e09](https://github.com/philipdenys/kanzo-vscode/commit/15a8e0952100fbeabff017a084e8707256fcd00f))
+* quick add, move, drag and drop and status colours in the sidebar ([2496d8d](https://github.com/philipdenys/kanzo-vscode/commit/2496d8d7ccfdb6a6b5633af383dae2b880d66d12))
+* show the status bar count from startup ([ae252da](https://github.com/philipdenys/kanzo-vscode/commit/ae252daa13c30cfefe50cfee3e076f329aa202dd))
 
 ### Documentation
 
-* document sidebar and shortcuts, add security note, untrack PLAN.md cce36d1
+* document sidebar and shortcuts, add security note, untrack PLAN.md ([20e4ce3](https://github.com/philipdenys/kanzo-vscode/commit/20e4ce35718f4e3f4631dfc7c97199caf235546a))
 
 ## 1.0.0 (2026-12-05)
 
