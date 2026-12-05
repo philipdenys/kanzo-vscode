@@ -31,19 +31,36 @@ export function activate(context: vscode.ExtensionContext): void {
       if (hit) return hit;
       if (projects.length === 1) return projects[0].slug;
     }
-    return pickProject(projects);
+    return pickProject(projects, store.getProject());
   }
 
-  async function pickProject(projects: Project[]): Promise<string | undefined> {
+  /** Quick pick that marks the current project and starts on it. */
+  function pickProject(projects: Project[], current: string | undefined): Promise<string | undefined> {
     if (projects.length === 0) {
       void vscode.window.showWarningMessage('Kanzo has no projects yet. Create one in the Kanzo web UI first.');
-      return undefined;
+      return Promise.resolve(undefined);
     }
-    const pick = await vscode.window.showQuickPick(
-      projects.map((p) => ({ label: p.name, description: `${p.slug} · ${p.open ?? 0} open`, slug: p.slug })),
-      { placeHolder: 'Select a Kanzo project' },
-    );
-    return pick?.slug;
+    return new Promise((resolve) => {
+      const qp = vscode.window.createQuickPick<vscode.QuickPickItem & { slug: string }>();
+      qp.title = current ? `Switch project (current: ${current})` : 'Select a Kanzo project';
+      qp.placeholder = 'Select a Kanzo project';
+      qp.items = projects.map((p) => ({
+        label: p.slug === current ? `$(check) ${p.name}` : p.name,
+        description: `${p.slug} · ${p.open ?? 0} open${p.slug === current ? ' · current' : ''}`,
+        slug: p.slug,
+      }));
+      const active = qp.items.find((i) => i.slug === current);
+      if (active) qp.activeItems = [active];
+      qp.onDidAccept(() => {
+        resolve((qp.selectedItems[0] ?? qp.activeItems[0])?.slug);
+        qp.hide();
+      });
+      qp.onDidHide(() => {
+        resolve(undefined); // no-op if already resolved by accept
+        qp.dispose();
+      });
+      qp.show();
+    });
   }
 
   async function useProject(interactive: boolean): Promise<void> {
