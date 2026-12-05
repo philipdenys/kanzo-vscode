@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '../src/api/types';
-import { groupByStatus, statusIcon, statusLabel, viewStateOf } from '../src/views/taskGroups';
+import { groupByStatus, planDrop, statusColorId, statusIcon, statusLabel, viewStateOf } from '../src/views/taskGroups';
 
 const t = (id: number, status: string, position: number) => ({ id, status, position, title: `t${id}` }) as Task;
 
@@ -38,5 +38,42 @@ describe('statusIcon', () => {
     expect([statusIcon('doing'), statusIcon('review'), statusIcon('done')]).toEqual(['sync', 'eye', 'pass']);
     expect(statusIcon('todo')).toBe('circle-outline');
     expect(statusIcon('backlog')).toBe('circle-outline');
+  });
+});
+
+describe('planDrop', () => {
+  const tasks = [t(1, 'todo', 1), t(2, 'todo', 2), t(3, 'doing', 1), t(4, 'review', 1)];
+
+  it('dropping on a status header moves tasks to that column', () => {
+    expect(planDrop([1, 3], { kind: 'status', status: 'review' }, tasks)).toEqual([
+      { id: 1, status: 'review' }, { id: 3, status: 'review' },
+    ]);
+  });
+  it('dropping on the header of its own column does nothing', () => {
+    expect(planDrop([1], { kind: 'status', status: 'todo' }, tasks)).toEqual([]);
+  });
+  it('dropping on a task places before it, also across columns, keeping the drag order', () => {
+    expect(planDrop([3, 4], { kind: 'task', id: 1 }, tasks)).toEqual([
+      { id: 3, status: 'todo', before: 1 }, { id: 4, status: 'todo', before: 1 },
+    ]);
+  });
+  it('skips a drop onto itself or right where it already is', () => {
+    expect(planDrop([1], { kind: 'task', id: 1 }, tasks)).toEqual([]);
+    expect(planDrop([1], { kind: 'task', id: 2 }, tasks)).toEqual([]); // 1 is already directly before 2
+  });
+  it('ignores unknown ids, duplicates and unknown targets', () => {
+    expect(planDrop([99, 3, 3], { kind: 'status', status: 'todo' }, tasks)).toEqual([{ id: 3, status: 'todo' }]);
+    expect(planDrop([1], { kind: 'task', id: 99 }, tasks)).toEqual([]);
+  });
+});
+
+describe('statusColorId', () => {
+  it('matches the board dots and leaves todo/unknown at the default colour', () => {
+    expect(statusColorId('doing')).toBe('charts.blue');
+    expect(statusColorId('review')).toBe('charts.yellow');
+    expect(statusColorId('done')).toBe('testing.iconPassed');
+    expect(statusColorId('backlog')).toBe('disabledForeground');
+    expect(statusColorId('todo')).toBeUndefined();
+    expect(statusColorId('blocked')).toBeUndefined();
   });
 });

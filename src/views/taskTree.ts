@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import type { Task } from '../api/types';
 import type { BoardState, BoardStore } from '../store/boardStore';
-import { groupByStatus, statusIcon, statusLabel, viewStateOf } from './taskGroups';
+import { groupByStatus, planDrop, statusColorId, statusIcon, statusLabel, viewStateOf, type DropTarget } from './taskGroups';
 
 export class StatusNode {
   constructor(readonly status: string, readonly tasks: Task[]) {}
@@ -12,13 +12,28 @@ export class TaskNode {
 type Node = StatusNode | TaskNode;
 
 /** Sidebar tree of the current project's tasks, grouped by status. */
-export class TaskTreeProvider implements vscode.TreeDataProvider<Node>, vscode.Disposable {
+export const STATUS_SCHEME = 'kanzo-status';
+
+/** Colours the status label text, the way the board colours its column dots. */
+export const statusDecorations: vscode.FileDecorationProvider = {
+  provideFileDecoration(uri) {
+    const id = uri.scheme === STATUS_SCHEME ? statusColorId(uri.path.slice(1)) : undefined;
+    return id ? new vscode.FileDecoration(undefined, undefined, new vscode.ThemeColor(id)) : undefined;
+  },
+};
+
+const MIME = 'application/vnd.code.tree.kanzo.tasks';
+
+export class TaskTreeProvider implements vscode.TreeDataProvider<Node>, vscode.TreeDragAndDropController<Node>, vscode.Disposable {
+  readonly dragMimeTypes = [MIME];
+  readonly dropMimeTypes = [MIME];
+
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.changed.event;
   private readonly unsubscribe: () => void;
   private state: BoardState;
 
-  constructor(store: BoardStore) {
+  constructor(private readonly store: BoardStore) {
     this.state = store.getState();
     this.unsubscribe = store.subscribe((state) => {
       this.state = state;
@@ -30,6 +45,26 @@ export class TaskTreeProvider implements vscode.TreeDataProvider<Node>, vscode.D
   dispose(): void {
     this.unsubscribe();
     this.changed.dispose();
+  }
+
+  handleDrag(source: readonly Node[], data: vscode.DataTransfer): void {
+    const ids = source.filter((n): n is TaskNode => n instanceof TaskNode).map((n) => n.task.id);
+    if (ids.length) data.set(MIME, new vscode.DataTransferItem(ids));
+  }
+
+  async handleDrop(target: Node | undefined, data: vscode.DataTransfer): Promise<void> {
+    const ids = data.get(MIME)?.value as unknown;
+    if (!target || !Array.isArray(ids) || this.state.kind !== 'ready') return;
+    const where: DropTarget = target instanceof StatusNode
+      ? { kind: 'status', status: target.status }
+      : { kind: 'task', id: target.task.id };
+    try {
+      for (const m of planDrop(ids.filter((i): i is number => typeof i === 'number'), where, this.state.board.tasks)) {
+        await this.store.moveTask(m.id, { status: m.status, before: m.before });
+      }
+    } catch (err) {
+      void vscode.window.showErrorMessage(`Kanzo: could not move the task. ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
 
   getChildren(node?: Node): Node[] {
@@ -44,10 +79,13 @@ export class TaskTreeProvider implements vscode.TreeDataProvider<Node>, vscode.D
   getTreeItem(node: Node): vscode.TreeItem {
     if (node instanceof StatusNode) {
       const item = new vscode.TreeItem(
-        statusLabel(node.status),
+        statusLabel(node.status).toUpperCase(), // caps + colour set the groups apart from task rows
         node.status === 'done' ? vscode.TreeItemCollapsibleState.Collapsed : node.tasks.length ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.None,
       );
       item.description = String(node.tasks.length); // muted count, keeps the label clean
+      item.resourceUri = vscode.Uri.from({ scheme: STATUS_SCHEME, path: `/${node.status}` });
+      const color = statusColorId(node.status);
+      item.iconPath = new vscode.ThemeIcon('circle-filled', new vscode.ThemeColor(color ?? 'descriptionForeground'));
       item.id = `status:${node.status}`; // keeps expand/collapse across refreshes
       item.contextValue = 'kanzoStatus';
       return item;

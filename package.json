@@ -59,6 +59,17 @@
         "command": "kanzo.addTaskFromTodo",
         "title": "Add TODO on This Line as Task",
         "category": "Kanzo"
+      },
+      {
+        "command": "kanzo.quickAddTask",
+        "title": "Add Task",
+        "category": "Kanzo",
+        "icon": "$(add)"
+      },
+      {
+        "command": "kanzo.moveTask",
+        "title": "Move Task…",
+        "category": "Kanzo"
       }
     ],
     "configuration": {
@@ -142,6 +153,11 @@
       ],
       "view/title": [
         {
+          "command": "kanzo.quickAddTask",
+          "when": "view == kanzo.tasks",
+          "group": "navigation@0"
+        },
+        {
           "command": "kanzo.openBoard",
           "when": "view == kanzo.tasks",
           "group": "navigation@1"
@@ -172,6 +188,11 @@
           "command": "kanzo.task.delete",
           "when": "view == kanzo.tasks && viewItem == kanzoTask",
           "group": "9_danger"
+        },
+        {
+          "command": "kanzo.quickAddTask",
+          "when": "view == kanzo.tasks && viewItem == kanzoStatus",
+          "group": "inline"
         }
       ],
       "editor/context": [
@@ -181,7 +202,19 @@
           "group": "9_kanzo"
         }
       ]
-    }
+    },
+    "keybindings": [
+      {
+        "command": "kanzo.quickAddTask",
+        "key": "ctrl+alt+k",
+        "mac": "cmd+alt+k"
+      },
+      {
+        "command": "kanzo.moveTask",
+        "key": "ctrl+alt+m",
+        "mac": "cmd+alt+m"
+      }
+    ]
   },
   "scripts": {
     "build": "node esbuild.mjs",

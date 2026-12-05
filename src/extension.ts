@@ -2,9 +2,9 @@ import * as vscode from 'vscode';
 import { KanzoApiError, KanzoClient, KanzoUnreachableError } from './api/client';
 import { BoardStore } from './store/boardStore';
 import { BoardPanel } from './webview/boardPanel';
-import type { Project } from './api/types';
+import type { Project, Task } from './api/types';
 import { maybeShowFirstRunHelp, showGetStarted } from './onboarding';
-import { TaskNode, TaskTreeProvider } from './views/taskTree';
+import { StatusNode, TaskNode, TaskTreeProvider, statusDecorations } from './views/taskTree';
 import { statusLabel } from './views/taskGroups';
 import { parseTodoLine, sourceRef, taskFromSelection, taskFromTodo, type NewTask } from './editor/taskFromText';
 
@@ -129,11 +129,23 @@ export function activate(context: vscode.ExtensionContext): void {
 
   // ---- sidebar: tasks grouped by status ----
   const tree = new TaskTreeProvider(store);
-  const treeView = vscode.window.createTreeView('kanzo.tasks', { treeDataProvider: tree });
+  const treeView = vscode.window.createTreeView('kanzo.tasks', { treeDataProvider: tree, dragAndDropController: tree, canSelectMany: true });
+  async function chooseStatusAndMove(task: Task): Promise<void> {
+    const state = store.getState();
+    if (state.kind !== 'ready') return;
+    const options = state.board.statuses.filter((s) => s !== task.status);
+    const pick = await vscode.window.showQuickPick(options.map((s) => ({ label: statusLabel(s), status: s })), {
+      title: `Move #${task.id} to…`,
+    });
+    if (!pick) return;
+    try { await store.moveTask(task.id, { status: pick.status }); }
+    catch (err) { void vscode.window.showErrorMessage(`Kanzo: ${err instanceof Error ? err.message : String(err)}`); }
+  }
   const taskOf = (node: unknown) => (node instanceof TaskNode ? node.task : undefined);
   context.subscriptions.push(
     tree,
     treeView,
+    vscode.window.registerFileDecorationProvider(statusDecorations),
     { dispose: store.subscribe((state) => { treeView.description = state.kind === 'idle' ? undefined : state.project; }) },
     vscode.commands.registerCommand('kanzo.focusTask', async (node: unknown) => {
       const task = taskOf(node);
@@ -141,17 +153,19 @@ export function activate(context: vscode.ExtensionContext): void {
       await openBoard();
       BoardPanel.focusTask(task.id);
     }),
-    vscode.commands.registerCommand('kanzo.task.move', async (node: unknown) => {
+    vscode.commands.registerCommand('kanzo.task.move', (node: unknown) => {
       const task = taskOf(node);
+      return task ? chooseStatusAndMove(task) : undefined;
+    }),
+    vscode.commands.registerCommand('kanzo.moveTask', async () => {
       const state = store.getState();
-      if (!task || state.kind !== 'ready') return;
-      const options = state.board.statuses.filter((s) => s !== task.status);
-      const pick = await vscode.window.showQuickPick(options.map((s) => ({ label: statusLabel(s), status: s })), {
-        title: `Move #${task.id} to…`,
-      });
-      if (!pick) return;
-      try { await store.moveTask(task.id, { status: pick.status }); }
-      catch (err) { void vscode.window.showErrorMessage(`Kanzo: ${err instanceof Error ? err.message : String(err)}`); }
+      if (state.kind !== 'ready') { void vscode.window.showInformationMessage('Kanzo: the board is not loaded yet.'); return; }
+      const open = state.board.tasks.filter((t) => t.status !== 'done');
+      const pick = await vscode.window.showQuickPick(
+        open.map((t) => ({ label: `#${t.id} ${t.title}`, description: statusLabel(t.status), task: t })),
+        { title: 'Move which task?', matchOnDescription: true },
+      );
+      if (pick) await chooseStatusAndMove(pick.task);
     }),
     vscode.commands.registerCommand('kanzo.task.delete', async (node: unknown) => {
       const task = taskOf(node);
@@ -172,7 +186,7 @@ export function activate(context: vscode.ExtensionContext): void {
     return sourceRef(path, line + 1);
   }
 
-  async function addTask(task: NewTask | undefined, emptyMessage: string): Promise<void> {
+  async function addTask(task: NewTask | undefined, emptyMessage: string, status = 'todo'): Promise<void> {
     if (!task) { void vscode.window.showInformationMessage(emptyMessage); return; }
     if (!store.getProject()) {
       const pick = await vscode.window.showWarningMessage('Kanzo: no project selected.', 'Select Project');
@@ -180,7 +194,7 @@ export function activate(context: vscode.ExtensionContext): void {
       if (!store.getProject()) return;
     }
     try {
-      const created = await store.createTask(task.title, 'todo', task.description);
+      const created = await store.createTask(task.title, status, task.description);
       const open = await vscode.window.showInformationMessage(`Kanzo: added #${created.id} "${task.title}"`, 'Open Board');
       if (open) await vscode.commands.executeCommand('kanzo.openBoard');
     } catch (err) {
@@ -208,6 +222,17 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     vscode.languages.registerCodeLensProvider({ scheme: 'file' }, todoLens),
+    vscode.commands.registerCommand('kanzo.quickAddTask', async (node?: unknown) => {
+      // Called from a group row's "+" it adds to that column, otherwise to To do.
+      const status = node instanceof StatusNode ? node.status : 'todo';
+      const title = await vscode.window.showInputBox({
+        title: status === 'todo' ? 'Add a Kanzo task' : `Add a task to ${statusLabel(status)}`,
+        prompt: 'Task title',
+        validateInput: (v) => (v.length > 500 ? 'Keep the title under 500 characters' : undefined),
+      });
+      const text = title?.trim();
+      if (text) await addTask({ title: text, description: '' }, '', status);
+    }),
     vscode.commands.registerCommand('kanzo.addTaskFromSelection', async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) return;
