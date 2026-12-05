@@ -4,6 +4,8 @@ import { BoardStore } from './store/boardStore';
 import { BoardPanel } from './webview/boardPanel';
 import type { Project } from './api/types';
 import { maybeShowFirstRunHelp, showGetStarted } from './onboarding';
+import { TaskNode, TaskTreeProvider } from './views/taskTree';
+import { statusLabel } from './views/taskGroups';
 
 const PROJECT_KEY = 'kanzo.project';
 
@@ -121,6 +123,42 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('kanzo.selectProject', async () => {
       await useProject(true);
       store.startPolling(Math.max(500, config().get<number>('pollIntervalMs', 2000)));
+    }),
+  );
+
+  // ---- sidebar: tasks grouped by status ----
+  const tree = new TaskTreeProvider(store);
+  const treeView = vscode.window.createTreeView('kanzo.tasks', { treeDataProvider: tree });
+  const taskOf = (node: unknown) => (node instanceof TaskNode ? node.task : undefined);
+  context.subscriptions.push(
+    tree,
+    treeView,
+    { dispose: store.subscribe((state) => { treeView.description = state.kind === 'idle' ? undefined : state.project; }) },
+    vscode.commands.registerCommand('kanzo.focusTask', async (node: unknown) => {
+      const task = taskOf(node);
+      if (!task) return;
+      await openBoard();
+      BoardPanel.focusTask(task.id);
+    }),
+    vscode.commands.registerCommand('kanzo.task.move', async (node: unknown) => {
+      const task = taskOf(node);
+      const state = store.getState();
+      if (!task || state.kind !== 'ready') return;
+      const options = state.board.statuses.filter((s) => s !== task.status);
+      const pick = await vscode.window.showQuickPick(options.map((s) => ({ label: statusLabel(s), status: s })), {
+        title: `Move #${task.id} to…`,
+      });
+      if (!pick) return;
+      try { await store.moveTask(task.id, { status: pick.status }); }
+      catch (err) { void vscode.window.showErrorMessage(`Kanzo: ${err instanceof Error ? err.message : String(err)}`); }
+    }),
+    vscode.commands.registerCommand('kanzo.task.delete', async (node: unknown) => {
+      const task = taskOf(node);
+      if (!task) return;
+      const ok = await vscode.window.showWarningMessage(`Delete task #${task.id}?`, { modal: true }, 'Delete');
+      if (ok !== 'Delete') return;
+      try { await store.deleteTask(task.id); }
+      catch (err) { void vscode.window.showErrorMessage(`Kanzo: ${err instanceof Error ? err.message : String(err)}`); }
     }),
   );
 

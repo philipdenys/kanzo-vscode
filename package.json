@@ -19,19 +19,36 @@
     "commands": [
       {
         "command": "kanzo.openBoard",
-        "title": "Kanzo: Open Board"
+        "title": "Kanzo: Open Board",
+        "icon": "$(layout)"
       },
       {
         "command": "kanzo.refresh",
-        "title": "Kanzo: Refresh"
+        "title": "Kanzo: Refresh",
+        "icon": "$(refresh)"
       },
       {
         "command": "kanzo.selectProject",
-        "title": "Kanzo: Select Project"
+        "title": "Kanzo: Select Project",
+        "icon": "$(arrow-swap)"
       },
       {
         "command": "kanzo.getStarted",
         "title": "Kanzo: Get Started (install and start Kanzo)"
+      },
+      {
+        "command": "kanzo.focusTask",
+        "title": "Kanzo: Open Task"
+      },
+      {
+        "command": "kanzo.task.move",
+        "title": "Move to…",
+        "category": "Kanzo"
+      },
+      {
+        "command": "kanzo.task.delete",
+        "title": "Delete Task",
+        "category": "Kanzo"
       }
     ],
     "configuration": {
@@ -54,6 +71,90 @@
           "description": "How often to check the server for changes."
         }
       }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "kanzo",
+          "title": "Kanzo",
+          "icon": "media/kanzo.svg"
+        }
+      ]
+    },
+    "views": {
+      "kanzo": [
+        {
+          "id": "kanzo.tasks",
+          "name": "Tasks"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "kanzo.tasks",
+        "when": "kanzo.viewState == offline",
+        "contents": "Kanzo is not reachable.\n[Get Started](command:kanzo.getStarted)\n[Retry](command:kanzo.refresh)"
+      },
+      {
+        "view": "kanzo.tasks",
+        "when": "kanzo.viewState == error",
+        "contents": "Kanzo returned an error.\n[Retry](command:kanzo.refresh)\n[Select Project](command:kanzo.selectProject)"
+      },
+      {
+        "view": "kanzo.tasks",
+        "when": "kanzo.viewState == noproject",
+        "contents": "No Kanzo project selected.\n[Select Project](command:kanzo.selectProject)"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "kanzo.focusTask",
+          "when": "false"
+        },
+        {
+          "command": "kanzo.task.move",
+          "when": "false"
+        },
+        {
+          "command": "kanzo.task.delete",
+          "when": "false"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "kanzo.openBoard",
+          "when": "view == kanzo.tasks",
+          "group": "navigation@1"
+        },
+        {
+          "command": "kanzo.refresh",
+          "when": "view == kanzo.tasks",
+          "group": "navigation@2"
+        },
+        {
+          "command": "kanzo.selectProject",
+          "when": "view == kanzo.tasks",
+          "group": "navigation@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "kanzo.focusTask",
+          "when": "view == kanzo.tasks && viewItem == kanzoTask",
+          "group": "1_open"
+        },
+        {
+          "command": "kanzo.task.move",
+          "when": "view == kanzo.tasks && viewItem == kanzoTask",
+          "group": "2_edit"
+        },
+        {
+          "command": "kanzo.task.delete",
+          "when": "view == kanzo.tasks && viewItem == kanzoTask",
+          "group": "9_danger"
+        }
+      ]
     }
   },
   "scripts": {

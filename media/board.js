@@ -717,6 +717,10 @@
         render(true);
         break;
       }
+      case 'focusTask':
+        // From the sidebar. Never discard text the user is typing.
+        if (Number.isInteger(msg.id) && msg.id !== openId && !hasUnsaved()) openTask(msg.id);
+        break;
       case 'deleted':
         if (msg.id === openId) closeDrawer();
         break;

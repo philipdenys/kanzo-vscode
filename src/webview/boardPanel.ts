@@ -17,6 +17,11 @@ export class BoardPanel {
     return BoardPanel.current !== undefined;
   }
 
+  /** Open the card drawer for a task (queued until the webview is ready). */
+  static focusTask(id: number): void {
+    BoardPanel.current?.requestFocus(id);
+  }
+
   static show(extensionUri: vscode.Uri, store: BoardStore, hooks: PanelHooks): void {
     if (BoardPanel.current) {
       BoardPanel.current.panel.reveal();
@@ -31,6 +36,14 @@ export class BoardPanel {
   }
 
   private readonly disposables: vscode.Disposable[] = [];
+  private webviewReady = false;
+  private pendingFocus: number | undefined;
+
+  private requestFocus(id: number): void {
+    this.panel.reveal();
+    if (this.webviewReady) this.post({ type: 'focusTask', id });
+    else this.pendingFocus = id;
+  }
 
   private constructor(
     private readonly panel: vscode.WebviewPanel,
@@ -69,6 +82,9 @@ export class BoardPanel {
       case 'ready':
         // Subscribe only once the webview can receive messages.
         this.disposables.push({ dispose: this.store.subscribe((state) => this.post({ type: 'state', state })) });
+        this.webviewReady = true;
+        if (this.pendingFocus !== undefined) this.post({ type: 'focusTask', id: this.pendingFocus });
+        this.pendingFocus = undefined;
         return;
       case 'retry':
         return this.hooks.onRetry();
