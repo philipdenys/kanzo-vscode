@@ -49,6 +49,8 @@
   let draft = ''; // text in that add-form
   let toast = '';
   let toastTimer;
+  const DONE_VISIBLE = 5; // Done shows only its newest cards until expanded
+  let doneExpanded = (vscode.getState() || {}).doneExpanded === true;
   let focusAddForm = false; // focus the add-form input on the next render only
   let focusTitle = false; // focus the drawer title on the next render only
   let returnFocusId = null; // card to refocus after the drawer closes
@@ -165,11 +167,19 @@
     }));
   }
 
-  function column(status, list) {
+  function column(status, all) {
+    const collapsible = status === 'done' && all.length > DONE_VISIBLE;
+    // Moving a card appends it, so the newest cards are at the end.
+    const list = collapsible && !doneExpanded ? all.slice(-DONE_VISIBLE) : all;
+    const moreRow = collapsible && h('button', {
+      class: 'more-row', 'aria-expanded': doneExpanded ? 'true' : 'false',
+      onclick: () => { doneExpanded = !doneExpanded; vscode.setState({ doneExpanded }); render(true); },
+    }, doneExpanded ? 'Show fewer' : 'Show ' + (all.length - list.length) + ' older');
     return h('section', { class: 'column', 'data-status': status, 'aria-label': status },
       h('div', { class: 'column-head' },
+        h('span', { class: 'dot', 'aria-hidden': 'true' }),
         h('span', {}, status),
-        h('span', { class: 'count' }, list.length),
+        h('span', { class: 'count' }, all.length),
         h('span', { class: 'spacer' }),
         h('button', {
           class: 'icon-btn', title: 'Add card', 'aria-label': 'Add card to ' + status,
@@ -178,8 +188,9 @@
       ),
       adding === status && addForm(status),
       h('div', { class: 'cards' },
+        moreRow,
         list.map(card),
-        list.length === 0 && adding !== status && h('div', { class: 'empty' }, 'No cards'),
+        all.length === 0 && adding !== status && h('div', { class: 'empty' }, 'No cards'),
       ),
     );
   }
