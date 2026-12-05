@@ -58,16 +58,21 @@ button, input, textarea { font: inherit; color: inherit; }
 
 /* ---- buttons ---- */
 .btn {
-  background: var(--vscode-button-secondaryBackground);
-  color: var(--vscode-button-secondaryForeground);
-  border: 1px solid transparent;
+  /* Secondary buttons use the same derived surface and border as inputs:
+     --vscode-button-secondaryBackground can be almost the page colour. */
+  background: var(--field-bg);
+  color: var(--vscode-foreground);
+  border: 1px solid var(--field-border);
   border-radius: 4px;
   padding: 3px 10px;
   cursor: pointer;
 }
-.btn:hover { background: var(--vscode-button-secondaryHoverBackground); }
-.btn.primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
-.btn.primary:hover { background: var(--vscode-button-hoverBackground); }
+.btn:hover {
+  background: color-mix(in srgb, var(--vscode-foreground) 16%, var(--vscode-editor-background));
+  border-color: var(--field-border-hover);
+}
+.btn.primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border-color: transparent; }
+.btn.primary:hover { background: var(--vscode-button-hoverBackground); border-color: transparent; }
 .btn.danger { color: var(--vscode-errorForeground); }
 .btn:focus-visible, .card:focus-visible, input:focus-visible, textarea:focus-visible {
   outline: 2px solid var(--vscode-focusBorder);
@@ -195,6 +200,7 @@ button, input, textarea { font: inherit; color: inherit; }
   cursor: default;
   color: var(--vscode-disabledForeground, var(--vscode-descriptionForeground));
   background: color-mix(in srgb, var(--vscode-foreground) 6%, transparent);
+  border-color: color-mix(in srgb, var(--vscode-foreground) 15%, transparent);
 }
 .drawer { gap: 8px; }
 .drawer .section-title { font-size: 1.05em; font-weight: 600; margin: 18px 0 2px; }
@@ -292,8 +298,8 @@ button, input, textarea { font: inherit; color: inherit; }
 .center .actions { display: flex; gap: 8px; }
 
 /* ---- header server button (card 53) ---- */
-.btn.quiet { background: none; color: var(--vscode-descriptionForeground); }
-.btn.quiet:hover { background: var(--vscode-toolbar-hoverBackground); color: var(--vscode-foreground); }
+.btn.quiet { background: none; color: var(--vscode-descriptionForeground); border-color: transparent; }
+.btn.quiet:hover { background: var(--vscode-toolbar-hoverBackground); color: var(--vscode-foreground); border-color: transparent; }
 
 /* ---- horizontal scroll minimap (card 55) ---- */
 .minimap {
