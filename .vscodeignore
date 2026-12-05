@@ -11,3 +11,12 @@ scripts/**
 dist-release/**
 commitlint.config.cjs
 .versionrc.json
+assets/**
+!assets/icon.png
+.github/**
+.gitignore
+CONTRIBUTING.md
+package-lock.json
+.claude/**
+.DS_Store
+**/*.tsbuildinfo

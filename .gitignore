@@ -3,3 +3,7 @@ dist/
 *.vsix
 dist-release/
 PLAN.md
+.DS_Store
+.vscode-test/
+*.tsbuildinfo
+.claude/settings.local.json

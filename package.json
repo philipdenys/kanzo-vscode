@@ -14,6 +14,11 @@
     "url": "https://github.com/philipdenys/kanzo-vscode/issues"
   },
   "homepage": "https://github.com/philipdenys/kanzo-vscode#readme",
+  "icon": "assets/icon.png",
+  "galleryBanner": {
+    "color": "#0d1426",
+    "theme": "dark"
+  },
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -235,7 +240,8 @@
     "release": "node scripts/release.mjs",
     "release:dry": "node scripts/release.mjs --dry-run",
     "release:first": "node scripts/release.mjs --release-as 1.0.0",
-    "prepare": "husky"
+    "prepare": "husky",
+    "docs:screenshots": "node scripts/screenshots/capture.mjs"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
