@@ -46,6 +46,12 @@ button, input, textarea { font: inherit; color: inherit; }
   padding: 10px var(--gap);
   border-bottom: 1px solid var(--rule);
 }
+.search {
+  width: 180px; padding: 3px 8px;
+  color: var(--vscode-input-foreground); background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--rule)); border-radius: var(--radius);
+}
+.search:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 .header h1 { font-size: 1.1em; margin: 0; font-weight: 600; }
 .header .spacer { flex: 1; }
 .toast {

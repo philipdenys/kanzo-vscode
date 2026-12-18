@@ -56,6 +56,7 @@
   let state = { kind: 'idle' };
   let lastRendered = null; // "<project>|<changes>" of the last full render
   let adding = null; // status whose add-form is open
+  let query = ''; // text in the search field
   let draft = ''; // text in that add-form
   let toast = '';
   let toastTimer;
@@ -214,6 +215,12 @@
       h('h1', {}, state.project),
       toast && openId === null && h('span', { class: 'toast', role: 'alert' }, toast),
       h('span', { class: 'spacer' }),
+      h('input', {
+        class: 'search', type: 'search', 'data-field': 'search', value: query,
+        placeholder: 'Search cards (/)', 'aria-label': 'Search cards',
+        oninput: (e) => { query = e.target.value; render(true); },
+        onkeydown: (e) => { if (e.key === 'Escape' && query) { e.stopPropagation(); query = ''; render(true); } },
+      }),
       h('button', {
         class: 'btn quiet', title: state.url + ' (click to change the Kanzo URL)', 'aria-label': 'Kanzo server ' + state.url + ', change URL',
         onclick: () => post({ type: 'openSettings' }),
@@ -223,8 +230,17 @@
     );
   }
 
+  /** Every word must appear in the title, description, tags or "#id" of the card. */
+  function matchesQuery(t) {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    if (words.length === 0) return true;
+    const hay = ('#' + t.id + ' ' + t.title + ' ' + (t.description || '') + ' ' + (t.tags || []).join(' ')).toLowerCase();
+    return words.every((w) => hay.includes(w));
+  }
+
   function boardView() {
-    const { statuses, tasks } = state.board;
+    const { statuses } = state.board;
+    const tasks = state.board.tasks.filter(matchesQuery);
     const board = h('div', { class: 'board' }, statuses.map((status) => {
       const list = tasks.filter((t) => t.status === status).sort((a, b) => a.position - b.position);
       return column(status, list);
@@ -235,7 +251,7 @@
   }
 
   function column(status, all) {
-    const collapsible = status === 'done' && all.length > DONE_VISIBLE;
+    const collapsible = status === 'done' && all.length > DONE_VISIBLE && !query.trim();
     // Moving a card appends it, so the newest cards are at the end.
     const list = collapsible && !doneExpanded ? all.slice(-DONE_VISIBLE) : all;
     const moreRow = collapsible && h('button', {
@@ -257,7 +273,7 @@
       h('div', { class: 'cards' },
         moreRow,
         list.map(card),
-        all.length === 0 && adding !== status && h('div', { class: 'empty' }, 'No cards'),
+        all.length === 0 && adding !== status && h('div', { class: 'empty' }, query.trim() ? 'No matches' : 'No cards'),
       ),
     );
   }
@@ -519,6 +535,15 @@
         h('button', { class: 'btn danger', onclick: () => post({ type: 'delete', id: t.id }) }, 'Delete card')),
     )];
   }
+
+  // "/" jumps to the search field, like on GitHub.
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || openId !== null) return;
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    const el = app.querySelector('.search');
+    if (el) { e.preventDefault(); el.focus(); el.select(); }
+  });
 
   window.addEventListener('keydown', (e) => {
     if (openId === null) return;
