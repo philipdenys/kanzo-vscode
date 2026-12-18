@@ -128,6 +128,22 @@ export class BoardStore {
     return comment;
   }
 
+  /** Save pasted image bytes on the server and attach them to the task. */
+  async addImage(taskId: number, bytes: Uint8Array, mime: string): Promise<void> {
+    const { file } = await this.client.saveImage(bytes, mime);
+    await this.client.attachImage(taskId, file);
+    await this.refresh();
+  }
+
+  async removeImage(imageId: number): Promise<void> {
+    await this.client.deleteImage(imageId);
+    await this.refresh();
+  }
+
+  get serverUrl(): string {
+    return this.baseUrl;
+  }
+
   getTask(id: number): Promise<TaskDetailResponse> {
     return this.client.getTask(id);
   }
