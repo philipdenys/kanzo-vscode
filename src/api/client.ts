@@ -77,6 +77,11 @@ export class KanzoClient {
     return this.request('GET', '/api/changes');
   }
 
+  /** Escalated tasks of every project. */
+  async getEscalated(): Promise<Task[]> {
+    return this.request<Task[]>('GET', `/api/search?q=${encodeURIComponent('is:escalated')}`);
+  }
+
   getTask(id: number): Promise<TaskDetailResponse> {
     return this.request('GET', `/api/tasks/${id}`);
   }

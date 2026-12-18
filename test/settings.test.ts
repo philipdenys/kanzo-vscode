@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { validateSettings } from '../src/settings';
 
-const good = { url: 'http://localhost:4242', defaultProject: 'api', pollIntervalMs: 2000, todoCodeLens: true };
+const good = { url: 'http://localhost:4242', defaultProject: 'api', pollIntervalMs: 2000, todoCodeLens: true, notifyEscalations: true };
 
 describe('validateSettings', () => {
   it('accepts good values and trims text', () => {
@@ -22,6 +22,7 @@ describe('validateSettings', () => {
     [{ ...good, pollIntervalMs: '2000' }],
     [{ ...good, pollIntervalMs: 700_000 }],
     [{ ...good, todoCodeLens: 'yes' }],
+    [{ ...good, notifyEscalations: 'yes' }],
     [null],
     ['x'],
   ])('rejects %j', (bad) => {
