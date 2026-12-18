@@ -3,6 +3,7 @@ import { KanzoApiError, KanzoClient, KanzoUnreachableError } from './api/client'
 import { BoardStore } from './store/boardStore';
 import { BoardPanel } from './webview/boardPanel';
 import { normalizeUrl } from './api/url';
+import { slugify, uniqueSlug } from './projects';
 import type { Project, Task } from './api/types';
 import { maybeShowFirstRunHelp, showGetStarted } from './onboarding';
 import { StatusNode, TaskNode, TaskTreeProvider, statusDecorations } from './views/taskTree';
@@ -10,6 +11,7 @@ import { statusLabel } from './views/taskGroups';
 import { parseTodoLine, sourceRef, taskFromSelection, taskFromTodo, type NewTask } from './editor/taskFromText';
 
 const PROJECT_KEY = 'kanzo.project';
+const NEW_PROJECT = '\0new-project'; // quick-pick marker, never a real slug
 
 export function activate(context: vscode.ExtensionContext): void {
   const config = () => vscode.workspace.getConfiguration('kanzo');
@@ -38,26 +40,42 @@ export function activate(context: vscode.ExtensionContext): void {
     return pickProject(projects, store.getProject());
   }
 
+  /** Ask for a name, create the project on the server and return its slug. */
+  async function createProject(existing: Project[]): Promise<string | undefined> {
+    const name = await vscode.window.showInputBox({
+      title: 'Create a Kanzo project',
+      prompt: 'Name of the new project',
+      value: vscode.workspace.workspaceFolders?.[0]?.name ?? '',
+      validateInput: (v) => (slugify(v) ? undefined : 'Use at least one letter or digit'),
+    });
+    const trimmed = name?.trim();
+    if (!trimmed) return undefined;
+    const slug = uniqueSlug(slugify(trimmed), existing.map((p) => p.slug));
+    const project = await client.createProject({ slug, name: trimmed });
+    return project.slug ?? slug;
+  }
+
   /** Quick pick that marks the current project and starts on it. */
   function pickProject(projects: Project[], current: string | undefined): Promise<string | undefined> {
-    if (projects.length === 0) {
-      void vscode.window.showWarningMessage('Kanzo has no projects yet. Create one in the Kanzo web UI first.');
-      return Promise.resolve(undefined);
-    }
+    if (projects.length === 0) return createProject(projects);
     return new Promise((resolve) => {
       const qp = vscode.window.createQuickPick<vscode.QuickPickItem & { slug: string }>();
       qp.title = current ? `Switch project (current: ${current})` : 'Select a Kanzo project';
       qp.placeholder = 'Select a Kanzo project';
-      qp.items = projects.map((p) => ({
-        label: p.slug === current ? `$(check) ${p.name}` : p.name,
-        description: `${p.slug} · ${p.open ?? 0} open${p.slug === current ? ' · current' : ''}`,
-        slug: p.slug,
-      }));
+      qp.items = [
+        ...projects.map((p) => ({
+          label: p.slug === current ? `$(check) ${p.name}` : p.name,
+          description: `${p.slug} · ${p.open ?? 0} open${p.slug === current ? ' · current' : ''}`,
+          slug: p.slug,
+        })),
+        { label: '$(add) Create new project…', slug: NEW_PROJECT },
+      ];
       const active = qp.items.find((i) => i.slug === current);
       if (active) qp.activeItems = [active];
       qp.onDidAccept(() => {
-        resolve((qp.selectedItems[0] ?? qp.activeItems[0])?.slug);
+        const slug = (qp.selectedItems[0] ?? qp.activeItems[0])?.slug;
         qp.hide();
+        resolve(slug === NEW_PROJECT ? createProject(projects) : slug);
       });
       qp.onDidHide(() => {
         resolve(undefined); // no-op if already resolved by accept
