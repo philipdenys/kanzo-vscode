@@ -119,7 +119,7 @@ export class BoardPanel {
         await this.store.createTask(msg.title, msg.status);
         return;
       case 'update':
-        await this.store.updateTask(msg.id, { title: msg.title, description: msg.description });
+        await this.store.updateTask(msg.id, { title: msg.title, description: msg.description, priority: msg.priority });
         return this.sendDetail(msg.id);
       case 'move':
         return this.store.moveTask(msg.id, { status: msg.status, before: msg.before });
@@ -177,6 +177,7 @@ export class BoardPanel {
     const js = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'board.js'));
     const linkJs = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'linkify.js'));
     const navJs = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'nav.js'));
+    const prioJs = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'priority.js'));
     const miniJs = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'minimap.js'));
     const dropJs = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'drop.js'));
     const csp = [
@@ -198,6 +199,7 @@ export class BoardPanel {
 <div id="app"></div>
 <script nonce="${nonce}" src="${linkJs}"></script>
 <script nonce="${nonce}" src="${navJs}"></script>
+<script nonce="${nonce}" src="${prioJs}"></script>
 <script nonce="${nonce}" src="${miniJs}"></script>
 <script nonce="${nonce}" src="${dropJs}"></script>
 <script nonce="${nonce}" src="${js}"></script>

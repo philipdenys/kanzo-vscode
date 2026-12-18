@@ -31,8 +31,8 @@ export interface Task {
   tags: string[];
   url: string;
   human: boolean;
-  /** Seen on imported tasks; absent on tasks created without it. */
-  priority?: number;
+  /** READ as a number: 0 is P0 (highest) up to 3 for P3. Absent or null when unset. */
+  priority?: number | null;
   status: Status;
   /** Ordering within a column (REAL). Computed by the server. */
   position: number;
@@ -133,17 +133,23 @@ export interface CreateProjectBody {
   name: string;
 }
 
+/** The server WRITES priority as a label (a number is rejected with 422). "" clears it. */
+export type PriorityLabel = 'P0' | 'P1' | 'P2' | 'P3';
+export const PRIORITY_LABELS: readonly PriorityLabel[] = ['P0', 'P1', 'P2', 'P3'];
+
 /** POST /api/tasks: `project` is the slug, required. */
 export interface CreateTaskBody {
   project: string;
   title: string;
   description?: string;
   tags?: string[];
-  priority?: number;
+  priority?: PriorityLabel;
 }
 
 /** PATCH /api/tasks/{id}: partial; `position` is ignored here. */
-export type UpdateTaskBody = Partial<Pick<Task, 'title' | 'description' | 'tags' | 'url' | 'priority'>>;
+export type UpdateTaskBody = Partial<Pick<Task, 'title' | 'description' | 'tags' | 'url'>> & {
+  priority?: PriorityLabel | '';
+};
 
 /**
  * POST /api/tasks/{id}/move.

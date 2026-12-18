@@ -93,8 +93,10 @@ export class TaskTreeProvider implements vscode.TreeDataProvider<Node>, vscode.T
     const t = node.task;
     const item = new vscode.TreeItem(t.title, vscode.TreeItemCollapsibleState.None);
     item.id = `task:${t.id}`;
+    const prio = t.priority === 0 || t.priority ? `P${t.priority}` : '';
+    if (prio) item.description = prio;
     const comments = t.comments ? ` · ${t.comments} comment${t.comments === 1 ? '' : 's'}` : '';
-    item.tooltip = new vscode.MarkdownString().appendText(`#${t.id} ${t.title}\n${statusLabel(t.status)}${comments}`);
+    item.tooltip = new vscode.MarkdownString().appendText(`#${t.id} ${t.title}\n${statusLabel(t.status)}${prio ? ` · ${prio}` : ''}${comments}`);
     item.accessibilityInformation = { label: `${t.title}, ${statusLabel(t.status)}, task ${t.id}` };
     item.contextValue = 'kanzoTask';
     item.iconPath = new vscode.ThemeIcon(statusIcon(t.status));

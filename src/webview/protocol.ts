@@ -1,4 +1,4 @@
-import type { Status } from '../api/types';
+import { PRIORITY_LABELS, type PriorityLabel, type Status } from '../api/types';
 
 // The server owns the list of statuses (todo/doing/review/done, plus an optional
 // backlog) and rejects unknown ones. Here we only accept a short, plain name.
@@ -14,7 +14,7 @@ export type WebviewMessage =
   | { type: 'saveSettings'; values: unknown }
   | { type: 'copyCommand'; which: 'install' | 'start' }
   | { type: 'create'; title: string; status: Status }
-  | { type: 'update'; id: number; title?: string; description?: string }
+  | { type: 'update'; id: number; title?: string; description?: string; priority?: PriorityLabel | '' }
   | { type: 'move'; id: number; status: Status; before?: number }
   | { type: 'comment'; id: number; body: string }
   | { type: 'addImage'; id: number; mime: ImageMime; data: string }
@@ -62,6 +62,10 @@ export function parseWebviewMessage(raw: unknown): WebviewMessage | undefined {
       if (m.description !== undefined) {
         if (!isText(m.description, 100_000)) return undefined;
         out.description = m.description;
+      }
+      if (m.priority !== undefined) {
+        if (m.priority !== '' && !PRIORITY_LABELS.includes(m.priority as PriorityLabel)) return undefined;
+        out.priority = m.priority as PriorityLabel | '';
       }
       return out;
     }
