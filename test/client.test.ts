@@ -9,6 +9,22 @@ function client(fetchFn: FetchLike, base = 'http://localhost:4242/') {
 }
 
 describe('KanzoClient', () => {
+  it('saves image bytes raw, then attaches the saved file to the task', async () => {
+    const f = vi
+      .fn<FetchLike>()
+      .mockResolvedValueOnce(json({ file: 'abc.png', path: '/x/abc.png' }))
+      .mockResolvedValueOnce(json({ id: 1, task_id: 7, comment_id: null, file: 'abc.png' }));
+    const c = client(f);
+    const saved = await c.saveImage(new Uint8Array([1, 2, 3]), 'image/png');
+    await c.attachImage(7, saved.file);
+    const [saveUrl, saveInit] = f.mock.calls[0];
+    expect(saveUrl).toBe('http://localhost:4242/api/images');
+    expect((saveInit?.headers as Record<string, string>)['Content-Type']).toBe('image/png');
+    const [attachUrl, attachInit] = f.mock.calls[1];
+    expect(attachUrl).toBe('http://localhost:4242/api/tasks/7/images');
+    expect(attachInit?.body).toBe(JSON.stringify({ file: 'abc.png' }));
+  });
+
   it('lists projects and strips the trailing slash from the base URL', async () => {
     const f = vi.fn<FetchLike>().mockResolvedValue(json({ changes: '1', projects: [{ id: 1, slug: 'a' }] }));
     const projects = await client(f).listProjects();

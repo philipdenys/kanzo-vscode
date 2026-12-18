@@ -106,6 +106,9 @@ export class BoardPanel {
       case 'comment':
         await this.store.addComment(msg.id, msg.body);
         return this.sendDetail(msg.id);
+      case 'addImage':
+        await this.store.addImage(msg.id, Buffer.from(msg.data, 'base64'), msg.mime);
+        return this.sendDetail(msg.id);
       case 'openTask':
         return this.sendDetail(msg.id);
       case 'openLink': {
@@ -127,7 +130,7 @@ export class BoardPanel {
   }
 
   private async sendDetail(id: number): Promise<void> {
-    this.post({ type: 'detail', detail: await this.store.getTask(id) });
+    this.post({ type: 'detail', detail: await this.store.getTask(id), serverUrl: this.store.serverUrl });
   }
 
   private html(extensionUri: vscode.Uri): string {
@@ -143,6 +146,7 @@ export class BoardPanel {
       "default-src 'none'",
       `style-src ${webview.cspSource}`,
       `script-src 'nonce-${nonce}'`,
+      `img-src ${new URL(this.store.serverUrl).origin}`,
     ].join('; ');
     return `<!DOCTYPE html>
 <html lang="en">

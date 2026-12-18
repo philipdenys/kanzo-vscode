@@ -6,9 +6,11 @@ import type {
   CreateTaskBody,
   MoveTaskBody,
   Project,
+  SavedImage,
   ProjectsResponse,
   Task,
   TaskDetailResponse,
+  TaskImage,
   UpdateTaskBody,
 } from './types';
 
@@ -95,14 +97,24 @@ export class KanzoClient {
     return this.request('POST', `/api/tasks/${taskId}/comments`, body);
   }
 
-  private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  /** Step 1 of attaching an image: the server stores the raw bytes and names the file. */
+  saveImage(bytes: Uint8Array, mime: string): Promise<SavedImage> {
+    return this.request('POST', '/api/images', bytes, mime);
+  }
+
+  /** Step 2: attach a saved file to a task. */
+  attachImage(taskId: number, file: string): Promise<TaskImage> {
+    return this.request('POST', `/api/tasks/${taskId}/images`, { file });
+  }
+
+  private async request<T>(method: string, path: string, body?: unknown, rawMime?: string): Promise<T> {
     const url = this.baseUrl + path;
     let res: Response;
     try {
       res = await this.fetchFn(url, {
         method,
-        headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        headers: body === undefined ? undefined : { 'Content-Type': rawMime ?? 'application/json' },
+        body: body === undefined ? undefined : rawMime ? new Blob([body as Uint8Array<ArrayBuffer>]) : JSON.stringify(body),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (err) {

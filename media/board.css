@@ -195,6 +195,12 @@ button, input, textarea { font: inherit; color: inherit; }
 .comment .text { white-space: pre-wrap; word-break: break-word; }
 .id { color: var(--vscode-descriptionForeground); }
 
+/* ---- attached images ---- */
+.images { display: flex; flex-wrap: wrap; gap: 8px; }
+.images .image { display: block; border: 1px solid var(--rule); border-radius: var(--radius); overflow: hidden; line-height: 0; }
+.images .image img { max-width: 100%; max-height: 160px; object-fit: contain; background: var(--vscode-editorWidget-background); }
+.images .image:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
+
 /* ---- drawer polish ---- */
 .btn:disabled, .btn.primary:disabled, .btn:disabled:hover, .btn.primary:disabled:hover {
   cursor: default;
