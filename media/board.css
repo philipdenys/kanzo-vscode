@@ -200,6 +200,23 @@ button, input, textarea { font: inherit; color: inherit; }
 .setting .hint { color: var(--vscode-descriptionForeground); font-size: 0.85em; }
 .setting label.check { display: flex; align-items: center; gap: 6px; color: var(--vscode-foreground); font-size: 1em; margin-top: 0; }
 
+/* ---- attached images ---- */
+.images { display: flex; flex-wrap: wrap; gap: 8px; }
+.image-wrap { position: relative; }
+.image-remove {
+  position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; padding: 0;
+  display: flex; align-items: center; justify-content: center; line-height: 1;
+  border: none; border-radius: 50%; cursor: pointer;
+  color: var(--vscode-button-secondaryForeground, #fff);
+  background: var(--vscode-button-secondaryBackground, rgba(0, 0, 0, 0.7));
+  opacity: 0; transition: opacity 0.12s;
+}
+.image-wrap:hover .image-remove, .image-remove:focus-visible { opacity: 1; }
+.image-remove:hover { background: var(--vscode-inputValidation-errorBackground, #5a1d1d); color: var(--vscode-errorForeground, #fff); }
+.images .image { display: block; border: 1px solid var(--rule); border-radius: var(--radius); overflow: hidden; line-height: 0; }
+.images .image img { max-width: 100%; max-height: 160px; object-fit: contain; background: var(--vscode-editorWidget-background); }
+.images .image:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
+
 /* ---- drawer polish ---- */
 .btn:disabled, .btn.primary:disabled, .btn:disabled:hover, .btn.primary:disabled:hover {
   cursor: default;

@@ -17,9 +17,16 @@ export type WebviewMessage =
   | { type: 'update'; id: number; title?: string; description?: string }
   | { type: 'move'; id: number; status: Status; before?: number }
   | { type: 'comment'; id: number; body: string }
+  | { type: 'addImage'; id: number; mime: ImageMime; data: string }
+  | { type: 'removeImage'; id: number; imageId: number }
   | { type: 'delete'; id: number }
   | { type: 'openTask'; id: number }
   | { type: 'openLink'; url: string };
+
+export const IMAGE_MIMES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] as const;
+export type ImageMime = (typeof IMAGE_MIMES)[number];
+/** Base64 text length cap: about 10 MB of image. */
+export const MAX_IMAGE_BASE64 = 14_000_000;
 
 const isId = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0;
 const isStatus = (v: unknown): v is Status => typeof v === 'string' && STATUS_RE.test(v);
@@ -68,6 +75,13 @@ export function parseWebviewMessage(raw: unknown): WebviewMessage | undefined {
         return { type: 'comment', id: m.id, body: m.body.trim() };
       }
       return undefined;
+    case 'addImage':
+      if (isId(m.id) && IMAGE_MIMES.includes(m.mime as ImageMime) && isText(m.data, MAX_IMAGE_BASE64) && /^[A-Za-z0-9+/]+={0,2}$/.test(m.data)) {
+        return { type: 'addImage', id: m.id, mime: m.mime as ImageMime, data: m.data };
+      }
+      return undefined;
+    case 'removeImage':
+      return isId(m.id) && isId(m.imageId) ? { type: 'removeImage', id: m.id, imageId: m.imageId } : undefined;
     case 'delete':
     case 'openTask':
       return isId(m.id) ? { type: m.type, id: m.id } : undefined;
