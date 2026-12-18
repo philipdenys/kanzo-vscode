@@ -7,6 +7,7 @@ export interface KanzoSettings {
   pollIntervalMs: number;
   todoCodeLens: boolean;
   notifyEscalations: boolean;
+  showTodoBadge: boolean;
 }
 
 export const MIN_POLL_MS = 500;
@@ -43,8 +44,10 @@ export function validateSettings(raw: unknown): SettingsResult {
 
   if (typeof m.notifyEscalations !== 'boolean') return { ok: false, error: 'Escalation notices must be on or off' };
 
+  if (typeof m.showTodoBadge !== 'boolean') return { ok: false, error: 'The To do badge must be on or off' };
+
   return {
     ok: true,
-    value: { url, defaultProject: m.defaultProject.trim(), pollIntervalMs: poll, todoCodeLens: m.todoCodeLens, notifyEscalations: m.notifyEscalations },
+    value: { url, defaultProject: m.defaultProject.trim(), pollIntervalMs: poll, todoCodeLens: m.todoCodeLens, notifyEscalations: m.notifyEscalations, showTodoBadge: m.showTodoBadge },
   };
 }

@@ -7,7 +7,7 @@ import { slugify, uniqueSlug } from './projects';
 import type { Project, Task } from './api/types';
 import { maybeShowFirstRunHelp, showGetStarted } from './onboarding';
 import { StatusNode, TaskNode, TaskTreeProvider, statusDecorations } from './views/taskTree';
-import { statusLabel } from './views/taskGroups';
+import { statusLabel, todoBadge } from './views/taskGroups';
 import { EscalationWatcher, escalationMessage } from './escalation';
 import { parseTodoLine, sourceRef, taskFromSelection, taskFromTodo, type NewTask } from './editor/taskFromText';
 
@@ -148,6 +148,12 @@ export function activate(context: vscode.ExtensionContext): void {
 
   // ---- sidebar: tasks grouped by status ----
   const tree = new TaskTreeProvider(store);
+  // The number on the activity bar icon. Only while the board is loaded: offline or idle shows none.
+  let lastState = store.getState();
+  function updateBadge(): void {
+    const on = config().get<boolean>('showTodoBadge', true);
+    treeView.badge = on && lastState.kind === 'ready' ? todoBadge(lastState.board.tasks, lastState.project) : undefined;
+  }
   const treeView = vscode.window.createTreeView('kanzo.tasks', { treeDataProvider: tree, dragAndDropController: tree, canSelectMany: true });
   async function chooseStatusAndMove(task: Task): Promise<void> {
     const state = store.getState();
@@ -165,7 +171,11 @@ export function activate(context: vscode.ExtensionContext): void {
     tree,
     treeView,
     vscode.window.registerFileDecorationProvider(statusDecorations),
-    { dispose: store.subscribe((state) => { treeView.description = state.kind === 'idle' ? undefined : state.project; }) },
+    { dispose: store.subscribe((state) => {
+      treeView.description = state.kind === 'idle' ? undefined : state.project;
+      lastState = state;
+      updateBadge();
+    }) },
     vscode.commands.registerCommand('kanzo.focusTask', async (node: unknown) => {
       const task = taskOf(node);
       if (!task) return;
@@ -344,6 +354,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     { dispose: () => clearTimeout(settingsTimer) },
     vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration('kanzo.showTodoBadge')) updateBadge();
       if (e.affectsConfiguration('kanzo.pollIntervalMs')) startEscalationWatch();
       if (!e.affectsConfiguration('kanzo.url') && !e.affectsConfiguration('kanzo.pollIntervalMs')) return;
       clearTimeout(settingsTimer);

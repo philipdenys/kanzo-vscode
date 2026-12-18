@@ -110,6 +110,11 @@
           "default": true,
           "description": "Show an \"Add to Kanzo\" link above TODO, FIXME, HACK and XXX comments."
         },
+        "kanzo.showTodoBadge": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the number of To do tasks as a badge on the Kanzo icon in the activity bar."
+        },
         "kanzo.notifyEscalations": {
           "type": "boolean",
           "default": true,
