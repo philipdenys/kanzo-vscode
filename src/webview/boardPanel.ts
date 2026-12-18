@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import { BoardStore } from '../store/boardStore';
 import { copyCommand } from '../onboarding';
 import { parseWebviewMessage, type WebviewMessage } from './protocol';
+import { validateSettings, type KanzoSettings } from '../settings';
 
 export interface PanelHooks {
   onRetry: () => Promise<void> | void;
@@ -93,6 +94,25 @@ export class BoardPanel {
       case 'openSettings':
         await vscode.commands.executeCommand('workbench.action.openSettings', 'kanzo.url');
         return;
+      case 'getSettings':
+        this.post({ type: 'settings', values: this.readSettings() });
+        return;
+      case 'saveSettings': {
+        const result = validateSettings(msg.values);
+        if (!result.ok) {
+          this.post({ type: 'error', message: result.error });
+          return;
+        }
+        const config = vscode.workspace.getConfiguration('kanzo');
+        const v = result.value;
+        await config.update('url', v.url || undefined, vscode.ConfigurationTarget.Global);
+        await config.update('defaultProject', v.defaultProject || undefined, vscode.ConfigurationTarget.Global);
+        await config.update('pollIntervalMs', v.pollIntervalMs, vscode.ConfigurationTarget.Global);
+        await config.update('todoCodeLens', v.todoCodeLens, vscode.ConfigurationTarget.Global);
+        // extension.ts watches these keys and applies a new URL or interval by itself.
+        this.post({ type: 'settings', values: this.readSettings(), saved: true });
+        return;
+      }
       case 'copyCommand':
         return copyCommand(msg.which);
       case 'create':
@@ -124,6 +144,16 @@ export class BoardPanel {
         return;
       }
     }
+  }
+
+  private readSettings(): KanzoSettings {
+    const config = vscode.workspace.getConfiguration('kanzo');
+    return {
+      url: config.get<string>('url', 'http://localhost:4242'),
+      defaultProject: config.get<string>('defaultProject', ''),
+      pollIntervalMs: config.get<number>('pollIntervalMs', 2000),
+      todoCodeLens: config.get<boolean>('todoCodeLens', true),
+    };
   }
 
   private async sendDetail(id: number): Promise<void> {

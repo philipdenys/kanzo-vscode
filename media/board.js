@@ -132,6 +132,10 @@
   }
 
   function view() {
+    return [...baseView(), ...settingsView()];
+  }
+
+  function baseView() {
     switch (state.kind) {
       case 'idle':
       case 'loading':
@@ -200,7 +204,7 @@
           announce('Checking again');
           post({ type: 'retry' });
         } }, 'Retry now'),
-        h('button', { class: 'btn', onclick: () => post({ type: 'openSettings' }) }, 'Change URL')),
+        h('button', { class: 'btn', onclick: openSettingsPage }, 'Change URL')),
       h('div', { id: 'offline-status', class: 'offline-status' }, offlineStatusText()),
     );
   }
@@ -216,8 +220,9 @@
       h('span', { class: 'spacer' }),
       h('button', {
         class: 'btn quiet', title: state.url + ' (click to change the Kanzo URL)', 'aria-label': 'Kanzo server ' + state.url + ', change URL',
-        onclick: () => post({ type: 'openSettings' }),
+        onclick: openSettingsPage,
       }, hostOf(state.url)),
+      h('button', { class: 'btn', title: 'Settings', 'aria-label': 'Settings', onclick: openSettingsPage }, 'Settings'),
       h('button', { class: 'btn', onclick: () => post({ type: 'selectProject' }) }, 'Switch project'),
       h('button', { class: 'btn', onclick: () => post({ type: 'retry' }) }, 'Refresh'),
     );
@@ -441,6 +446,57 @@
     render(true);
   }
 
+  // ---- settings page ----
+  let settingsOpen = false;
+  let settingsDraft = null; // the values being edited, once loaded
+
+  function openSettingsPage() {
+    settingsOpen = true;
+    settingsDraft = null;
+    post({ type: 'getSettings' });
+    render(true);
+  }
+
+  function closeSettingsPage() {
+    settingsOpen = false;
+    settingsDraft = null;
+    render(true);
+  }
+
+  function settingsView() {
+    if (!settingsOpen) return [];
+    const backdrop = h('div', { class: 'drawer-backdrop', onclick: closeSettingsPage });
+    const top = h('div', { class: 'top' }, h('strong', {}, 'Settings'), h('span', { class: 'spacer' }),
+      h('button', { class: 'icon-btn', title: 'Close (Esc)', 'aria-label': 'Close settings', onclick: closeSettingsPage }, '×'));
+    if (!settingsDraft) {
+      return [backdrop, h('aside', { class: 'drawer', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Settings' }, top, h('div', { class: 'empty' }, 'Loading…'))];
+    }
+    const d = settingsDraft;
+    const field = (id, label, hint, input) => h('div', { class: 'setting' },
+      h('label', { for: id }, label), input, h('div', { class: 'hint' }, hint));
+    const save = () => post({ type: 'saveSettings', values: { ...d, pollIntervalMs: Number(d.pollIntervalMs) } });
+    return [backdrop, h('aside', { class: 'drawer', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Settings' },
+      top,
+      toast && h('div', { class: 'toast', role: 'alert' }, toast),
+      field('s-url', 'Server URL', 'Where Kanzo runs. Blank uses http://localhost:4242. Applied without a reload.',
+        h('input', { id: 's-url', class: 'field', type: 'text', 'data-field': 'url', value: d.url, placeholder: 'http://localhost:4242', oninput: (e) => { d.url = e.target.value; } })),
+      field('s-project', 'Default project', 'Project slug to open. Blank: the project named like the workspace folder, else ask.',
+        h('input', { id: 's-project', class: 'field', type: 'text', 'data-field': 'defaultProject', value: d.defaultProject, placeholder: '(none)', oninput: (e) => { d.defaultProject = e.target.value; } })),
+      field('s-poll', 'Check for changes every (ms)', 'How often the board asks the server for changes. At least 500.',
+        h('input', { id: 's-poll', class: 'field', type: 'number', min: 500, step: 500, 'data-field': 'pollIntervalMs', value: d.pollIntervalMs, oninput: (e) => { d.pollIntervalMs = e.target.value === '' ? '' : Number(e.target.value); } })),
+      h('div', { class: 'setting' },
+        h('label', { class: 'check' },
+          h('input', { type: 'checkbox', checked: d.todoCodeLens, onchange: (e) => { d.todoCodeLens = e.target.checked; } }),
+          ' Show "Add to Kanzo" above TODO comments'),
+        h('div', { class: 'hint' }, 'A link above TODO, FIXME, HACK and XXX comments in your code.')),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn primary', onclick: save }, 'Save'),
+        h('button', { class: 'btn', onclick: closeSettingsPage }, 'Cancel')),
+      h('div', { class: 'danger-zone' },
+        h('button', { class: 'btn quiet', onclick: () => post({ type: 'openSettings' }) }, 'Open in VS Code settings')),
+    )];
+  }
+
   function drawerView() {
     if (openId === null) return [];
     const backdrop = h('div', { class: 'drawer-backdrop', onclick: requestClose });
@@ -519,6 +575,10 @@
         h('button', { class: 'btn danger', onclick: () => post({ type: 'delete', id: t.id }) }, 'Delete card')),
     )];
   }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && settingsOpen) closeSettingsPage();
+  });
 
   window.addEventListener('keydown', (e) => {
     if (openId === null) return;
@@ -723,6 +783,12 @@
         break;
       case 'deleted':
         if (msg.id === openId) closeDrawer();
+        break;
+      case 'settings':
+        if (!settingsOpen) break;
+        if (msg.saved) { closeSettingsPage(); break; }
+        settingsDraft = { ...msg.values };
+        render(true);
         break;
       case 'error':
         closeAfterSave = false;

@@ -10,6 +10,8 @@ export type WebviewMessage =
   | { type: 'retry' }
   | { type: 'selectProject' }
   | { type: 'openSettings' }
+  | { type: 'getSettings' }
+  | { type: 'saveSettings'; values: unknown }
   | { type: 'copyCommand'; which: 'install' | 'start' }
   | { type: 'create'; title: string; status: Status }
   | { type: 'update'; id: number; title?: string; description?: string }
@@ -32,7 +34,10 @@ export function parseWebviewMessage(raw: unknown): WebviewMessage | undefined {
     case 'retry':
     case 'selectProject':
     case 'openSettings':
+    case 'getSettings':
       return { type: m.type };
+    case 'saveSettings':
+      return typeof m.values === 'object' && m.values !== null ? { type: 'saveSettings', values: m.values } : undefined;
     case 'copyCommand':
       return m.which === 'install' || m.which === 'start' ? { type: 'copyCommand', which: m.which } : undefined;
     case 'create':
