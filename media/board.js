@@ -442,6 +442,9 @@
     render(true);
   }
 
+  // The extension posts comments as "me"; any other author is an agent (e.g. Claude through MCP).
+  const isMine = (author) => author === 'me';
+
   function drawerView() {
     if (openId === null) return [];
     const backdrop = h('div', { class: 'drawer-backdrop', onclick: requestClose });
@@ -516,9 +519,10 @@
       h('div', { class: 'comments' },
         detail.comments.length === 0 && h('div', { class: 'empty' }, 'No comments yet'),
         detail.comments.map((c) =>
-          h('div', { class: 'comment' },
+          h('div', { class: isMine(c.author) ? 'comment' : 'comment ai' },
             h('div', { class: 'who' },
-              h('strong', {}, c.author), ' ',
+              h('strong', {}, isMine(c.author) ? 'You' : c.author), ' ',
+              !isMine(c.author) && h('span', { class: 'badge-ai', title: 'Added by an AI agent or another client' }, 'AI'), ' ',
               h('time', { datetime: c.created_at, title: new Date(c.created_at).toLocaleString() }, relTime(c.created_at))),
             h('div', { class: 'text' }, linkedText(c.body))))),
       h('textarea', {
