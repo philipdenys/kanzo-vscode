@@ -20,3 +20,5 @@ package-lock.json
 .claude/**
 .DS_Store
 **/*.tsbuildinfo
+claude-plugin/**
+.claude-plugin/**

@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+"""Keeps a local Kanzo board in step with Claude Code work.
+
+Hook mode (called by Claude Code hooks, reads the event JSON on stdin):
+    kanzo-sync hook prompt | stop | commit | plan
+Command mode (called by the skill / by Claude through Bash):
+    kanzo-sync on [slug] | off | status | start <id> | create "<title>" | plan "<t1>" "<t2>"... | review <id> | done <id>
+          [--session <id>]
+
+Hooks never fail loudly: any problem means "do nothing", so a stopped Kanzo
+server or a missing project can never get in the way of normal work.
+"""
+import json, os, re, subprocess, sys, urllib.request, urllib.error
+
+HOME = os.path.expanduser('~/.claude/kanzo-sync')
+ENABLED = os.path.join(HOME, 'enabled.json')
+SESSIONS = os.path.join(HOME, 'sessions')
+SELF = os.path.abspath(__file__)
+URL = os.environ.get('KANZO_URL', 'http://localhost:4242').rstrip('/')
+TIMEOUT = 2
+
+
+# ---------- small helpers ----------
+def load(path, default):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except Exception:
+        return default
+
+
+def save(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + '.tmp'
+    with open(tmp, 'w') as f:
+        json.dump(data, f, indent=2)
+    os.replace(tmp, path)
+
+
+def api(method, path, body=None):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(URL + path, data=data, method=method,
+                                 headers={'Content-Type': 'application/json'})
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        raw = r.read()
+    return json.loads(raw) if raw else {}
+
+
+def project_root(cwd):
+    try:
+        out = subprocess.run(['git', '-C', cwd, 'rev-parse', '--show-toplevel'],
+                             capture_output=True, text=True, timeout=2)
+        if out.returncode == 0 and out.stdout.strip():
+            return os.path.realpath(out.stdout.strip())
+    except Exception:
+        pass
+    return os.path.realpath(cwd)
+
+
+def enabled_slug(cwd):
+    """The Kanzo project slug for this directory (or a parent), if sync is on."""
+    enabled = load(ENABLED, {})
+    p = os.path.realpath(cwd)
+    while True:
+        if p in enabled:
+            return enabled[p]
+        parent = os.path.dirname(p)
+        if parent == p:
+            return None
+        p = parent
+
+
+def session_path(session):
+    return os.path.join(SESSIONS, re.sub(r'[^A-Za-z0-9_-]', '_', session or 'default') + '.json')
+
+
+def move(task_id, status):
+    api('POST', f'/api/tasks/{task_id}/move', {'status': status})
+
+
+# ---------- hooks ----------
+def hook_prompt(event):
+    slug = enabled_slug(event.get('cwd', os.getcwd()))
+    if not slug:
+        return
+    board = api('GET', f'/api/board?project={slug}')
+    tasks = [t for t in board.get('tasks', []) if t['status'] in ('todo', 'doing', 'review')]
+    order = {'doing': 0, 'review': 1, 'todo': 2}
+    tasks.sort(key=lambda t: (order[t['status']], t.get('position', 0)))
+    lines = [f"#{t['id']} [{t['status']}] {t['title'][:90]}" for t in tasks[:25]]
+    more = f"\n(+{len(tasks) - 25} more)" if len(tasks) > 25 else ''
+    sid = event.get('session_id', '')
+    text = (
+        f"Kanzo sync is ON (project \"{slug}\", session {sid}). Open cards:\n"
+        + ('\n'.join(lines) if lines else '(none)') + more + "\n"
+        "If this prompt asks for work (code/files/tasks; not a plain question), pick the matching card "
+        "above or create one, then run: "
+        f"{SELF} start <id> --session {sid}  or  "
+        f"{SELF} create \"<short title>\" --session {sid}. "
+        "Do nothing for plain questions. The Stop hook moves the card to Review and a git commit moves it to Done."
+    )
+    print(json.dumps({'hookSpecificOutput': {'hookEventName': 'UserPromptSubmit',
+                                              'additionalContext': text}}))
+
+
+def hook_stop(event):
+    slug = enabled_slug(event.get('cwd', os.getcwd()))
+    if not slug:
+        return
+    path = session_path(event.get('session_id'))
+    st = load(path, {'active': [], 'review': []})
+    for tid in st['active']:
+        move(tid, 'review')
+    st['review'] = sorted(set(st['review']) | set(st['active']))
+    st['active'] = []
+    save(path, st)
+
+
+def hook_commit(event):
+    cmd = (event.get('tool_input') or {}).get('command', '')
+    if not re.search(r'\bgit\b(\s+-\S+(\s+\S+)?)*\s+commit\b', cmd):
+        return
+    slug = enabled_slug(event.get('cwd', os.getcwd()))
+    if not slug:
+        return
+    path = session_path(event.get('session_id'))
+    st = load(path, {'active': [], 'review': []})
+    for tid in sorted(set(st['active']) | set(st['review'])):
+        move(tid, 'done')
+    save(path, {'active': [], 'review': []})
+
+
+def hook_plan(event):
+    """The user approved a plan: make Claude turn it into To do cards before it continues."""
+    slug = enabled_slug(event.get('cwd', os.getcwd()))
+    if not slug:
+        return
+    sid = event.get('session_id', '')
+    text = (
+        f"Kanzo sync is ON (project \"{slug}\", session {sid}) and the plan was just approved. "
+        "BEFORE doing any other work, turn the approved plan into cards in one command: "
+        f"{SELF} plan --session {sid} \"<step 1>\" \"<step 2>\" ... "
+        "Use 3 to 8 short imperative titles, one per deliverable/step of the plan, in execution order. "
+        "This creates them in To do and starts the first one (Doing). As you finish each step, run "
+        f"kanzo-sync start <id> --session {sid} for the next card; the Stop hook and git commit handle Review and Done. "
+        "Then continue with the plan."
+    )
+    print(json.dumps({'hookSpecificOutput': {'hookEventName': 'PostToolUse', 'additionalContext': text}}))
+
+
+# ---------- commands ----------
+def cmd_on(args):
+    root = project_root(os.getcwd())
+    projects = api('GET', '/api/projects')['projects']
+    slugs = [p['slug'] for p in projects]
+    slug = args[0] if args else os.path.basename(root)
+    if slug not in slugs:
+        sys.exit(f'No Kanzo project "{slug}". Existing: {", ".join(slugs)}. Run: kanzo-sync on <slug>')
+    enabled = load(ENABLED, {})
+    enabled[root] = slug
+    save(ENABLED, enabled)
+    print(f'Kanzo sync ON for {root} -> project "{slug}"')
+
+
+def cmd_off(_):
+    root = project_root(os.getcwd())
+    enabled = load(ENABLED, {})
+    if enabled.pop(root, None) is None:
+        print('Kanzo sync was already off here.')
+    else:
+        save(ENABLED, enabled)
+        print(f'Kanzo sync OFF for {root}')
+
+
+def cmd_status(_):
+    slug = enabled_slug(os.getcwd())
+    try:
+        api('GET', '/api/changes')
+        reach = f'Kanzo reachable at {URL}'
+    except Exception:
+        reach = f'Kanzo NOT reachable at {URL}'
+    print(f'Sync: {"ON, project " + slug if slug else "OFF"} | {reach}')
+
+
+def track(session, key, tid):
+    st = load(session_path(session), {'active': [], 'review': []})
+    for k in ('active', 'review'):
+        if tid in st[k]:
+            st[k].remove(tid)
+    st[key].append(tid)
+    save(session_path(session), st)
+
+
+def cmd_start(args, session):
+    tid = int(args[0])
+    move(tid, 'doing')
+    track(session, 'active', tid)
+    print(f'#{tid} -> doing')
+
+
+def cmd_create(args, session):
+    slug = enabled_slug(os.getcwd())
+    if not slug:
+        sys.exit('Kanzo sync is off here.')
+    task = api('POST', '/api/tasks', {'project': slug, 'title': args[0][:200]})
+    tid = (task.get('task') or task)['id']
+    move(tid, 'doing')
+    track(session, 'active', tid)
+    print(f'#{tid} created -> doing')
+
+
+def cmd_plan(args, session):
+    slug = enabled_slug(os.getcwd())
+    if not slug:
+        sys.exit('Kanzo sync is off here.')
+    if not args:
+        sys.exit('Usage: kanzo-sync plan "<step 1>" "<step 2>" ...')
+    existing = {t['title'].strip().lower(): t['id'] for t in api('GET', f'/api/board?project={slug}')['tasks']
+                if t['status'] != 'done'}
+    ids = []
+    for title in args:
+        key = title.strip().lower()
+        if key in existing:  # same open card already there: reuse it
+            ids.append(existing[key])
+            continue
+        task = api('POST', '/api/tasks', {'project': slug, 'title': title.strip()[:200]})
+        existing[key] = (task.get('task') or task)['id']
+        ids.append(existing[key])
+    print('cards: ' + ', '.join(f'#{i}' for i in ids))
+    cmd_start([str(ids[0])], session)
+
+
+def cmd_move(status):
+    def run(args, session):
+        tid = int(args[0])
+        move(tid, status)
+        st = load(session_path(session), {'active': [], 'review': []})
+        for k in ('active', 'review'):
+            if tid in st[k]:
+                st[k].remove(tid)
+        if status == 'review':
+            st['review'].append(tid)
+        save(session_path(session), st)
+        print(f'#{tid} -> {status}')
+    return run
+
+
+def main():
+    argv = sys.argv[1:]
+    if not argv:
+        sys.exit(__doc__)
+    if argv[0] == 'hook':
+        try:
+            event = json.load(sys.stdin)
+            {'prompt': hook_prompt, 'stop': hook_stop, 'commit': hook_commit, 'plan': hook_plan}[argv[1]](event)
+        except Exception:
+            pass
+        return
+    session = None
+    if '--session' in argv:
+        i = argv.index('--session')
+        session = argv[i + 1]
+        del argv[i:i + 2]
+    cmd, args = argv[0], argv[1:]
+    table = {'on': lambda a, s: cmd_on(a), 'off': lambda a, s: cmd_off(a), 'status': lambda a, s: cmd_status(a),
+             'start': cmd_start, 'create': cmd_create, 'plan': cmd_plan, 'review': cmd_move('review'), 'done': cmd_move('done')}
+    if cmd not in table:
+        sys.exit(__doc__)
+    try:
+        table[cmd](args, session)
+    except urllib.error.URLError:
+        sys.exit(f'Kanzo is not reachable at {URL}.')
+
+
+main()

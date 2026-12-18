@@ -1,0 +1,7 @@
+{
+  "name": "kanzo",
+  "owner": { "name": "philipdenys" },
+  "plugins": [
+    { "name": "kanzo", "source": "./claude-plugin", "description": "Kanzo kanban board for Claude Code" }
+  ]
+}
