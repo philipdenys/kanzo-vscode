@@ -3,6 +3,7 @@ import type {
   BoardResponse,
   ChangesResponse,
   Comment,
+  CreateProjectBody,
   CreateTaskBody,
   MoveTaskBody,
   Project,
@@ -62,6 +63,10 @@ export class KanzoClient {
 
   async listProjects(): Promise<Project[]> {
     return (await this.request<ProjectsResponse>('GET', '/api/projects')).projects;
+  }
+
+  createProject(body: CreateProjectBody): Promise<Project> {
+    return this.request('POST', '/api/projects', body);
   }
 
   getBoard(project: string): Promise<BoardResponse> {
