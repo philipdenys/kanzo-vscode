@@ -28,6 +28,13 @@ export function statusLabel(status: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** The number on the activity bar icon: tasks in To do. Nothing (no badge) at 0. */
+export function todoBadge(tasks: readonly Task[], project: string): { value: number; tooltip: string } | undefined {
+  const value = tasks.filter((t) => t.status === 'todo').length;
+  if (value === 0) return undefined;
+  return { value, tooltip: `${value} to do in ${project}` };
+}
+
 /** Codicon name for a task row. The group already names the status; the icon shows state at a glance. */
 export function statusIcon(status: string): string {
   switch (status) {
