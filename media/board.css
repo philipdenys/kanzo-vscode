@@ -186,13 +186,13 @@ button, input, textarea { font: inherit; color: inherit; }
 .drawer .top { display: flex; align-items: center; gap: 8px; }
 .drawer .top .spacer { flex: 1; }
 .drawer label { color: var(--vscode-descriptionForeground); font-size: 0.85em; }
-.drawer textarea.field { min-height: 140px; resize: vertical; }
+.drawer textarea.field { min-height: 140px; resize: vertical; line-height: 1.5; }
 .comments { display: flex; flex-direction: column; gap: 8px; }
 .comment {
   border-radius: var(--radius); padding: 6px 8px;
 }
 .comment .who { color: var(--vscode-descriptionForeground); font-size: 0.85em; }
-.comment .text { white-space: pre-wrap; word-break: break-word; }
+.comment .text { white-space: pre-wrap; word-break: break-word; line-height: 1.5; }
 .id { color: var(--vscode-descriptionForeground); }
 
 /* ---- drawer polish ---- */
