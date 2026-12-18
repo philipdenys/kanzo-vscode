@@ -36,6 +36,7 @@ For each prompt, decide if it asks for work (change code/files, build, fix, rese
   - If the prompt covers several cards, start the main one only.
 - Never delete cards, never move cards you did not start, and do not touch Done.
 - Cards in Doing or Review from earlier sessions are left alone unless the prompt is about them. If one is clearly finished (the work is visibly committed), you may run `kanzo-sync done <id> --session <session id>`.
+- When the card you start has images (Kanzo MCP `get_task` lists their file paths; `GET /api/tasks/<id>` returns `images`), open each one with the Read tool before starting the work. Screenshots often carry the requirement.
 - Run these commands quietly; do not narrate board updates unless something fails.
 
 ## Files
