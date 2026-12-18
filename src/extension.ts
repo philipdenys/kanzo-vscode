@@ -8,6 +8,7 @@ import type { Project, Task } from './api/types';
 import { maybeShowFirstRunHelp, showGetStarted } from './onboarding';
 import { StatusNode, TaskNode, TaskTreeProvider, statusDecorations } from './views/taskTree';
 import { statusLabel } from './views/taskGroups';
+import { EscalationWatcher, escalationMessage } from './escalation';
 import { parseTodoLine, sourceRef, taskFromSelection, taskFromTodo, type NewTask } from './editor/taskFromText';
 
 const PROJECT_KEY = 'kanzo.project';
@@ -303,11 +304,47 @@ export function activate(context: vscode.ExtensionContext): void {
   }
   void connect();
 
+  // ---- escalations: tell the user when an agent needs them ----
+  const escalations = new EscalationWatcher();
+  let escalationBusy = false;
+  async function checkEscalations(): Promise<void> {
+    if (escalationBusy) return;
+    escalationBusy = true;
+    try {
+      const fresh = escalations.update(await client.getEscalated());
+      if (!config().get<boolean>('notifyEscalations', true)) return;
+      for (const task of fresh) {
+        void vscode.window.showInformationMessage(escalationMessage(task), 'Open').then(async (pick) => {
+          if (pick !== 'Open') return;
+          if (store.getProject() !== task.project) {
+            await context.workspaceState.update(PROJECT_KEY, task.project);
+            await store.setProject(task.project);
+          }
+          await openBoard();
+          BoardPanel.focusTask(task.id);
+        });
+      }
+    } catch {
+      // Server offline or too old for search: stay quiet, the board shows that.
+    } finally {
+      escalationBusy = false;
+    }
+  }
+  let escalationTimer: ReturnType<typeof setInterval> | undefined;
+  function startEscalationWatch(): void {
+    clearInterval(escalationTimer);
+    escalationTimer = setInterval(() => void checkEscalations(), Math.max(2000, config().get<number>('pollIntervalMs', 2000)));
+    void checkEscalations();
+  }
+  context.subscriptions.push({ dispose: () => clearInterval(escalationTimer) });
+  startEscalationWatch();
+
   // Apply settings without a reload. Edits arrive in bursts, so wait a moment.
   let settingsTimer: ReturnType<typeof setTimeout> | undefined;
   context.subscriptions.push(
     { dispose: () => clearTimeout(settingsTimer) },
     vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration('kanzo.pollIntervalMs')) startEscalationWatch();
       if (!e.affectsConfiguration('kanzo.url') && !e.affectsConfiguration('kanzo.pollIntervalMs')) return;
       clearTimeout(settingsTimer);
       settingsTimer = setTimeout(() => {
@@ -317,6 +354,7 @@ export function activate(context: vscode.ExtensionContext): void {
           declined = false;
           resolving = false;
           store.setServer(next);
+          escalations.reset();
           vscode.window.setStatusBarMessage(`Kanzo: now using ${next}`, 3000);
           void connect();
         } else if (store.getProject()) {

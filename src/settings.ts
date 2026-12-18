@@ -1,11 +1,12 @@
 import { normalizeUrl } from './api/url';
 
-/** The four settings the board's settings page edits (all under the `kanzo.` prefix). */
+/** The settings the board's settings page edits (all under the `kanzo.` prefix). */
 export interface KanzoSettings {
   url: string;
   defaultProject: string;
   pollIntervalMs: number;
   todoCodeLens: boolean;
+  notifyEscalations: boolean;
 }
 
 export const MIN_POLL_MS = 500;
@@ -40,5 +41,10 @@ export function validateSettings(raw: unknown): SettingsResult {
 
   if (typeof m.todoCodeLens !== 'boolean') return { ok: false, error: 'TODO link must be on or off' };
 
-  return { ok: true, value: { url, defaultProject: m.defaultProject.trim(), pollIntervalMs: poll, todoCodeLens: m.todoCodeLens } };
+  if (typeof m.notifyEscalations !== 'boolean') return { ok: false, error: 'Escalation notices must be on or off' };
+
+  return {
+    ok: true,
+    value: { url, defaultProject: m.defaultProject.trim(), pollIntervalMs: poll, todoCodeLens: m.todoCodeLens, notifyEscalations: m.notifyEscalations },
+  };
 }

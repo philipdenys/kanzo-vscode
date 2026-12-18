@@ -109,6 +109,11 @@
           "type": "boolean",
           "default": true,
           "description": "Show an \"Add to Kanzo\" link above TODO, FIXME, HACK and XXX comments."
+        },
+        "kanzo.notifyEscalations": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show a notice when an agent escalates a task because it needs you."
         }
       }
     },

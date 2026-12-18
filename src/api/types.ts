@@ -31,6 +31,8 @@ export interface Task {
   tags: string[];
   url: string;
   human: boolean;
+  /** Only present (true) while an agent is asking the user to look. Cleared by the task's next move. */
+  escalated?: boolean;
   /** READ as a number: 0 is P0 (highest) up to 3 for P3. Absent or null when unset. */
   priority?: number | null;
   status: Status;
