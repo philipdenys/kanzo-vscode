@@ -20,6 +20,28 @@ describe('parseWebviewMessage', () => {
     expect(parseWebviewMessage({ type: 'update', id: 3, title: 'x' })).toEqual({ type: 'update', id: 3, title: 'x' });
   });
 
+  it('accepts only real image types with base64 data', () => {
+    expect(parseWebviewMessage({ type: 'addImage', id: 3, mime: 'image/png', data: 'iVBORw0=' })).toEqual({
+      type: 'addImage', id: 3, mime: 'image/png', data: 'iVBORw0=',
+    });
+    for (const bad of [
+      { type: 'addImage', id: 3, mime: 'image/svg+xml', data: 'AAAA' },
+      { type: 'addImage', id: 3, mime: 'text/html', data: 'AAAA' },
+      { type: 'addImage', id: 3, mime: 'image/png', data: 'not base64!' },
+      { type: 'addImage', id: 3, mime: 'image/png', data: '' },
+      { type: 'addImage', id: 0, mime: 'image/png', data: 'AAAA' },
+    ]) {
+      expect(parseWebviewMessage(bad)).toBeUndefined();
+    }
+  });
+
+  it('accepts removing an image only with both ids', () => {
+    expect(parseWebviewMessage({ type: 'removeImage', id: 3, imageId: 9 })).toEqual({ type: 'removeImage', id: 3, imageId: 9 });
+    for (const bad of [{ type: 'removeImage', id: 3 }, { type: 'removeImage', imageId: 9 }, { type: 'removeImage', id: 3, imageId: '9' }, { type: 'removeImage', id: 3, imageId: 0 }]) {
+      expect(parseWebviewMessage(bad)).toBeUndefined();
+    }
+  });
+
   it('rejects junk', () => {
     for (const bad of [
       null, 'x', 42, {}, { type: 'nope' },

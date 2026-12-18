@@ -69,11 +69,25 @@ export interface ProjectsResponse {
   projects: Project[];
 }
 
+/** An image attached to a task (served at <server>/images/<file>). */
+export interface TaskImage {
+  id: number;
+  task_id: number;
+  comment_id: number | null;
+  file: string;
+}
+
+/** POST /api/images: the saved file name and its path on the server's machine. */
+export interface SavedImage {
+  file: string;
+  path: string;
+}
+
 /** GET /api/tasks/{id} */
 export interface TaskDetailResponse {
   blocks: unknown[];
   comments: Comment[];
-  images: unknown[];
+  images: TaskImage[];
   task: Task;
   waits_on: unknown[];
 }

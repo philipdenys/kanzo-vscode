@@ -373,6 +373,7 @@
   // ---- detail drawer ----
   let openId = null; // task shown in the drawer
   let detail = null; // TaskDetailResponse for openId, once loaded
+  let serverUrl = ''; // where the Kanzo server serves /images/<file>
   let edit = { id: null, title: '', description: '', comment: '' }; // unsaved text
 
   let base = { title: '', description: '' }; // server values the edit started from
@@ -498,6 +499,19 @@
         h('button', { id: 'b-save', class: 'btn primary', hidden: !dirty, onclick: saveTask }, 'Save'),
         h('span', { id: 's-saved', class: 'saved-note', hidden: dirty || !savedNote }, '✓ Saved'),
       ),
+      h('h2', { class: 'section-title' }, 'Images (' + (detail.images || []).length + ')'),
+      h('div', { class: 'images', 'aria-label': 'Attached images' },
+        (detail.images || []).length === 0 && h('div', { class: 'empty' }, 'Paste or drop an image to attach it'),
+        (detail.images || []).map((im) => {
+          const src = serverUrl.replace(/\/+$/, '') + '/images/' + encodeURIComponent(im.file);
+          return h('div', { class: 'image-wrap' },
+            h('a', { class: 'image', href: src, title: 'Open full size', onclick: (e) => { e.preventDefault(); post({ type: 'openLink', url: src }); } },
+              h('img', { src, alt: 'Attached image ' + im.id, loading: 'lazy' })),
+            h('button', {
+              class: 'image-remove', title: 'Remove image', 'aria-label': 'Remove image ' + im.id,
+              onclick: () => post({ type: 'removeImage', id: t.id, imageId: im.id }),
+            }, '×'));
+        })),
       h('h2', { class: 'section-title' }, 'Comments (' + detail.comments.length + ')'),
       h('div', { class: 'comments' },
         detail.comments.length === 0 && h('div', { class: 'empty' }, 'No comments yet'),
@@ -519,6 +533,38 @@
         h('button', { class: 'btn danger', onclick: () => post({ type: 'delete', id: t.id }) }, 'Delete card')),
     )];
   }
+
+  // ---- attach images: paste (Cmd/Ctrl+V) or drop onto the open card ----
+  const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+  const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+  function attachImageFile(file) {
+    if (openId === null || !file || !IMAGE_TYPES.includes(file.type)) return false;
+    if (file.size > MAX_IMAGE_BYTES) { showError('Image is larger than 10 MB'); return true; }
+    const id = openId;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const data = String(reader.result).split(',')[1] || '';
+      post({ type: 'addImage', id, mime: file.type, data });
+    };
+    reader.readAsDataURL(file);
+    return true;
+  }
+  window.addEventListener('paste', (e) => {
+    if (openId === null || !e.clipboardData) return;
+    const file = [...e.clipboardData.files].find((f) => IMAGE_TYPES.includes(f.type));
+    // Plain text pastes keep working: only an image on the clipboard is intercepted.
+    if (file && attachImageFile(file)) e.preventDefault();
+  });
+  window.addEventListener('dragover', (e) => {
+    if (openId !== null && [...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault();
+  });
+  window.addEventListener('drop', (e) => {
+    if (openId === null) return;
+    const files = [...(e.dataTransfer?.files || [])].filter((f) => IMAGE_TYPES.includes(f.type));
+    if (files.length === 0) return;
+    e.preventDefault();
+    files.forEach(attachImageFile);
+  });
 
   window.addEventListener('keydown', (e) => {
     if (openId === null) return;
@@ -703,6 +749,7 @@
         if (msg.detail.task.id !== openId) break;
         const first = edit.id !== openId;
         detail = msg.detail;
+        serverUrl = msg.serverUrl || serverUrl;
         if (first) {
           edit = { id: openId, title: detail.task.title, description: detail.task.description, comment: '' };
           focusTitle = true;
