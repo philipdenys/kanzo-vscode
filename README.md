@@ -115,6 +115,17 @@ On Windows see Kanzo's [install page](https://github.com/emanuele-em/kanzo#insta
 - **Re-plan fast:** select several tasks in the sidebar and drag them onto **Review** or **Done**.
 - **Point at another server:** set `kanzo.url`, for example to `localhost:5000` (a bare `host:port` is accepted).
 
+## Use with Claude Code
+
+A Claude Code plugin in [claude-plugin/](claude-plugin) lets Claude read and manage your Kanzo cards (through Kanzo's built-in MCP endpoint) and keeps the board in step with its work (`/kanzo:kanzo-sync on`).
+
+```bash
+claude plugin marketplace add philipdenys/kanzo-vscode
+claude plugin install kanzo@kanzo
+```
+
+To try it from a clone: `claude --plugin-dir ./claude-plugin`.
+
 ## Settings
 
 | Setting | Default | Description |

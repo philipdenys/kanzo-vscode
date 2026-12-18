@@ -1,0 +1,10 @@
+{
+  "name": "kanzo",
+  "displayName": "Kanzo",
+  "version": "0.1.0",
+  "description": "Connect Claude Code to your local Kanzo kanban board: read and manage cards, and keep the board in step with Claude's work.",
+  "author": { "name": "philipdenys" },
+  "license": "MIT",
+  "repository": "https://github.com/philipdenys/kanzo-vscode",
+  "keywords": ["kanban", "kanzo", "tasks", "todo"]
+}
