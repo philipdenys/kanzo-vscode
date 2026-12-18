@@ -262,6 +262,11 @@ button, input, textarea { font: inherit; color: inherit; }
 .comment { background: none; border: none; border-left: 2px solid var(--rule); border-radius: 0; padding: 2px 0 2px 10px; }
 .comment .who { font-size: 0.85em; color: var(--vscode-descriptionForeground); }
 .comment .who strong { color: var(--vscode-foreground); }
+.comment.ai { border-left-color: var(--vscode-textLink-foreground); }
+.badge-ai {
+  display: inline-block; padding: 0 5px; border-radius: 8px; font-size: 0.75em; font-weight: 600;
+  color: var(--vscode-badge-foreground); background: var(--vscode-badge-background);
+}
 .comment a { color: var(--vscode-textLink-foreground); }
 .comment a:hover { color: var(--vscode-textLink-activeForeground); }
 .danger-zone { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--rule); }
