@@ -201,6 +201,11 @@ button, input, textarea { font: inherit; color: inherit; }
 .comment .text { white-space: pre-wrap; word-break: break-word; line-height: 1.5; }
 .id { color: var(--vscode-descriptionForeground); }
 
+/* ---- settings page ---- */
+.setting { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.setting .hint { color: var(--vscode-descriptionForeground); font-size: 0.85em; }
+.setting label.check { display: flex; align-items: center; gap: 6px; color: var(--vscode-foreground); font-size: 1em; margin-top: 0; }
+
 /* ---- attached images ---- */
 .images { display: flex; flex-wrap: wrap; gap: 8px; }
 .image-wrap { position: relative; }
