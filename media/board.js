@@ -575,8 +575,11 @@
         h('span', { id: 's-saved', class: 'saved-note', hidden: dirty || !savedNote }, '✓ Saved'),
       ),
       h('h2', { class: 'section-title' }, 'Images (' + (detail.images || []).length + ')'),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn', onclick: pickImages }, 'Add image…'),
+        h('button', { class: 'btn', onclick: pasteImageFromButton }, 'Paste image')),
       h('div', { class: 'images', 'aria-label': 'Attached images' },
-        (detail.images || []).length === 0 && h('div', { class: 'empty' }, 'Paste or drop an image to attach it'),
+        (detail.images || []).length === 0 && h('div', { class: 'empty' }, 'Paste (Cmd/Ctrl+V), drop or add an image'),
         (detail.images || []).map((im) => {
           const src = serverUrl.replace(/\/+$/, '') + '/images/' + encodeURIComponent(im.file);
           return h('div', { class: 'image-wrap' },
@@ -634,12 +637,52 @@
     reader.readAsDataURL(file);
     return true;
   }
+  /** An image on the clipboard: `files` first, then `items` (some hosts fill only one of them). */
+  function imageFromClipboard(data) {
+    const fromFiles = [...(data.files || [])].find((f) => IMAGE_TYPES.includes(f.type));
+    if (fromFiles) return fromFiles;
+    for (const item of data.items || []) {
+      if (item.kind === 'file' && IMAGE_TYPES.includes(item.type)) {
+        const f = item.getAsFile();
+        if (f) return f;
+      }
+    }
+    return null;
+  }
+  // Capture phase: runs before a text field handles the paste, wherever focus is in the card.
   window.addEventListener('paste', (e) => {
     if (openId === null || !e.clipboardData) return;
-    const file = [...e.clipboardData.files].find((f) => IMAGE_TYPES.includes(f.type));
+    const file = imageFromClipboard(e.clipboardData);
     // Plain text pastes keep working: only an image on the clipboard is intercepted.
     if (file && attachImageFile(file)) e.preventDefault();
-  });
+  }, true);
+
+  /** Fallback for hosts where Cmd+V never reaches the page: read the clipboard on a button press. */
+  async function pasteImageFromButton() {
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => IMAGE_TYPES.includes(t));
+        if (type) { attachImageFile(new File([await item.getType(type)], 'pasted', { type })); return; }
+      }
+      showError('No image on the clipboard. Copy an image first.');
+    } catch {
+      showError('Could not read the clipboard here. Use Add image instead.');
+    }
+  }
+
+  /** Pick image files from disk. */
+  function pickImages() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = IMAGE_TYPES.join(',');
+    input.multiple = true;
+    input.onchange = () => {
+      for (const f of input.files) {
+        if (!attachImageFile(f)) showError('Only PNG, JPEG, GIF and WebP images can be attached');
+      }
+    };
+    input.click();
+  }
   window.addEventListener('dragover', (e) => {
     if (openId !== null && [...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault();
   });
