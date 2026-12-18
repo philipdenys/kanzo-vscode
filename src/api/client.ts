@@ -77,6 +77,13 @@ export class KanzoClient {
     return this.request('GET', '/api/changes');
   }
 
+  /** Ids of the tasks in a project that wait on an unfinished task (the board has no such field). */
+  async getWaitingIds(project: string): Promise<number[]> {
+    const q = encodeURIComponent('is:waiting');
+    const board = await this.request<BoardResponse>('GET', `/api/board?project=${encodeURIComponent(project)}&q=${q}`);
+    return board.tasks.map((t) => t.id);
+  }
+
   /** Escalated tasks of every project. */
   async getEscalated(): Promise<Task[]> {
     return this.request<Task[]>('GET', `/api/search?q=${encodeURIComponent('is:escalated')}`);

@@ -149,8 +149,12 @@ export interface CreateTaskBody {
 }
 
 /** PATCH /api/tasks/{id}: partial; `position` is ignored here. */
-export type UpdateTaskBody = Partial<Pick<Task, 'title' | 'description' | 'tags' | 'url'>> & {
+export type UpdateTaskBody = Partial<Pick<Task, 'title' | 'description' | 'url' | 'human'>> & {
   priority?: PriorityLabel | '';
+  /** Written as one comma-separated string ("a, b"); read back as an array. "" clears. */
+  tags?: string;
+  /** Task refs as one string ("12, other#7"); "" clears. Ids the server does not know are dropped silently. */
+  waits_on?: string;
 };
 
 /**
