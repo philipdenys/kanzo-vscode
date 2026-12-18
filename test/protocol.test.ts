@@ -35,6 +35,13 @@ describe('parseWebviewMessage', () => {
     }
   });
 
+  it('accepts removing an image only with both ids', () => {
+    expect(parseWebviewMessage({ type: 'removeImage', id: 3, imageId: 9 })).toEqual({ type: 'removeImage', id: 3, imageId: 9 });
+    for (const bad of [{ type: 'removeImage', id: 3 }, { type: 'removeImage', imageId: 9 }, { type: 'removeImage', id: 3, imageId: '9' }, { type: 'removeImage', id: 3, imageId: 0 }]) {
+      expect(parseWebviewMessage(bad)).toBeUndefined();
+    }
+  });
+
   it('rejects junk', () => {
     for (const bad of [
       null, 'x', 42, {}, { type: 'nope' },

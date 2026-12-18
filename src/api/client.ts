@@ -107,6 +107,10 @@ export class KanzoClient {
     return this.request('POST', `/api/tasks/${taskId}/images`, { file });
   }
 
+  deleteImage(imageId: number): Promise<TaskImage> {
+    return this.request('DELETE', `/api/images/${imageId}`);
+  }
+
   private async request<T>(method: string, path: string, body?: unknown, rawMime?: string): Promise<T> {
     const url = this.baseUrl + path;
     let res: Response;

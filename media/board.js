@@ -504,8 +504,13 @@
         (detail.images || []).length === 0 && h('div', { class: 'empty' }, 'Paste or drop an image to attach it'),
         (detail.images || []).map((im) => {
           const src = serverUrl.replace(/\/+$/, '') + '/images/' + encodeURIComponent(im.file);
-          return h('a', { class: 'image', href: src, title: 'Open full size', onclick: (e) => { e.preventDefault(); post({ type: 'openLink', url: src }); } },
-            h('img', { src, alt: 'Attached image ' + im.id, loading: 'lazy' }));
+          return h('div', { class: 'image-wrap' },
+            h('a', { class: 'image', href: src, title: 'Open full size', onclick: (e) => { e.preventDefault(); post({ type: 'openLink', url: src }); } },
+              h('img', { src, alt: 'Attached image ' + im.id, loading: 'lazy' })),
+            h('button', {
+              class: 'image-remove', title: 'Remove image', 'aria-label': 'Remove image ' + im.id,
+              onclick: () => post({ type: 'removeImage', id: t.id, imageId: im.id }),
+            }, '×'));
         })),
       h('h2', { class: 'section-title' }, 'Comments (' + detail.comments.length + ')'),
       h('div', { class: 'comments' },

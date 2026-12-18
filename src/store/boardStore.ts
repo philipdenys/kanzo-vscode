@@ -135,6 +135,11 @@ export class BoardStore {
     await this.refresh();
   }
 
+  async removeImage(imageId: number): Promise<void> {
+    await this.client.deleteImage(imageId);
+    await this.refresh();
+  }
+
   get serverUrl(): string {
     return this.baseUrl;
   }

@@ -9,6 +9,14 @@ function client(fetchFn: FetchLike, base = 'http://localhost:4242/') {
 }
 
 describe('KanzoClient', () => {
+  it('deletes an image by its own id', async () => {
+    const f = vi.fn<FetchLike>().mockResolvedValue(json({ id: 9, task_id: 3, comment_id: null, file: 'a.png' }));
+    await client(f).deleteImage(9);
+    const [url, init] = f.mock.calls[0];
+    expect(url).toBe('http://localhost:4242/api/images/9');
+    expect(init?.method).toBe('DELETE');
+  });
+
   it('saves image bytes raw, then attaches the saved file to the task', async () => {
     const f = vi
       .fn<FetchLike>()

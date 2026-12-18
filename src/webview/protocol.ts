@@ -16,6 +16,7 @@ export type WebviewMessage =
   | { type: 'move'; id: number; status: Status; before?: number }
   | { type: 'comment'; id: number; body: string }
   | { type: 'addImage'; id: number; mime: ImageMime; data: string }
+  | { type: 'removeImage'; id: number; imageId: number }
   | { type: 'delete'; id: number }
   | { type: 'openTask'; id: number }
   | { type: 'openLink'; url: string };
@@ -74,6 +75,8 @@ export function parseWebviewMessage(raw: unknown): WebviewMessage | undefined {
         return { type: 'addImage', id: m.id, mime: m.mime as ImageMime, data: m.data };
       }
       return undefined;
+    case 'removeImage':
+      return isId(m.id) && isId(m.imageId) ? { type: 'removeImage', id: m.id, imageId: m.imageId } : undefined;
     case 'delete':
     case 'openTask':
       return isId(m.id) ? { type: m.type, id: m.id } : undefined;

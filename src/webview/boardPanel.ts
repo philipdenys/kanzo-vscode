@@ -109,6 +109,13 @@ export class BoardPanel {
       case 'addImage':
         await this.store.addImage(msg.id, Buffer.from(msg.data, 'base64'), msg.mime);
         return this.sendDetail(msg.id);
+      case 'removeImage': {
+        // confirm() is not available in webviews, so ask from the host.
+        const ok = await vscode.window.showWarningMessage('Remove this image from the card?', { modal: true, detail: 'The image is detached and deleted from Kanzo.' }, 'Remove');
+        if (ok !== 'Remove') return;
+        await this.store.removeImage(msg.imageId);
+        return this.sendDetail(msg.id);
+      }
       case 'openTask':
         return this.sendDetail(msg.id);
       case 'openLink': {
