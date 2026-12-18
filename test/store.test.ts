@@ -11,6 +11,7 @@ function fakeClient(overrides: Record<string, unknown> = {}) {
   return {
     getBoard: vi.fn().mockResolvedValue(board('1')),
     getChanges: vi.fn().mockResolvedValue({ changes: '1' }),
+    getWaitingIds: vi.fn().mockResolvedValue([]),
     createTask: vi.fn().mockResolvedValue({ id: 9 }),
     moveTask: vi.fn().mockResolvedValue({}),
     ...overrides,
@@ -137,5 +138,17 @@ describe('BoardStore', () => {
     expect(store.getState().kind).toBe('idle');
     await store.setProject('p');
     expect(store.getState()).toMatchObject({ kind: 'ready', url: 'http://new' });
+  });
+
+  it('keeps the ids of waiting tasks in the ready state', async () => {
+    const store = new BoardStore(fakeClient({ getWaitingIds: vi.fn().mockResolvedValue([4, 7]) }), 'http://x');
+    await store.setProject('a');
+    expect(store.getState()).toMatchObject({ kind: 'ready', waiting: [4, 7] });
+  });
+
+  it('still shows the board when the waiting list cannot be read', async () => {
+    const store = new BoardStore(fakeClient({ getWaitingIds: vi.fn().mockRejectedValue(new Error('400')) }), 'http://x');
+    await store.setProject('a');
+    expect(store.getState()).toMatchObject({ kind: 'ready', waiting: [] });
   });
 });

@@ -4,7 +4,7 @@ import type { BoardResponse, Comment, MoveTaskBody, Task, TaskDetailResponse, Up
 export type BoardState =
   | { kind: 'idle' }
   | { kind: 'loading'; project: string }
-  | { kind: 'ready'; project: string; board: BoardResponse; url: string }
+  | { kind: 'ready'; project: string; board: BoardResponse; url: string; waiting: number[] }
   | { kind: 'unreachable'; project: string | undefined; url: string; checkedAt: number }
   | { kind: 'error'; project: string | undefined; message: string };
 
@@ -177,10 +177,14 @@ export class BoardStore {
     const project = this.project;
     if (!project) return;
     try {
-      const board = await this.client.getBoard(project);
+      const [board, waiting] = await Promise.all([
+        this.client.getBoard(project),
+        // Dimming waiting cards is a nicety: an older server without is:waiting must not break the board.
+        this.client.getWaitingIds(project).catch(() => [] as number[]),
+      ]);
       if (this.project !== project) return; // project switched meanwhile
       this.lastChanges = board.changes;
-      this.set({ kind: 'ready', project, board, url: this.baseUrl });
+      this.set({ kind: 'ready', project, board, url: this.baseUrl, waiting });
     } catch (err) {
       this.fail(err);
     }
