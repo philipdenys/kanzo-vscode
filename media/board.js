@@ -63,6 +63,7 @@
   const DONE_VISIBLE = 5; // Done shows only its newest cards until expanded
   const saved = vscode.getState() || {};
   let doneExpanded = saved.doneExpanded === true;
+  let sortByPriority = saved.sortByPriority === true;
   // The install help is open the first time the offline screen is shown, then folded.
   let installOpen = saved.installSeen !== true;
   if (installOpen) vscode.setState({ ...saved, installSeen: true });
@@ -229,6 +230,11 @@
         class: 'btn quiet', title: state.url + ' (click to change the Kanzo URL)', 'aria-label': 'Kanzo server ' + state.url + ', change URL',
         onclick: openSettingsPage,
       }, hostOf(state.url)),
+      h('button', {
+        class: sortByPriority ? 'btn primary' : 'btn', 'aria-pressed': sortByPriority ? 'true' : 'false',
+        title: 'Sort each column by priority (P0 first). Cards without a priority count as P2.',
+        onclick: () => { sortByPriority = !sortByPriority; vscode.setState({ ...(vscode.getState() || {}), sortByPriority }); render(true); },
+      }, 'Sort by priority'),
       h('button', { class: 'btn', title: 'Settings', 'aria-label': 'Settings', onclick: openSettingsPage }, 'Settings'),
       h('button', { class: 'btn', onclick: () => post({ type: 'selectProject' }) }, 'Switch project'),
       h('button', { class: 'btn', onclick: () => post({ type: 'retry' }) }, 'Refresh'),
@@ -247,7 +253,7 @@
     const { statuses } = state.board;
     const tasks = state.board.tasks.filter(matchesQuery);
     const board = h('div', { class: 'board' }, statuses.map((status) => {
-      const list = tasks.filter((t) => t.status === status).sort((a, b) => a.position - b.position);
+      const list = tasks.filter((t) => t.status === status).sort(sortByPriority ? window.KanzoPriority.compareTasks : (a, b) => a.position - b.position);
       return column(status, list);
     }));
     // CSSOM is allowed by the CSP (inline style attributes are not).
@@ -324,6 +330,9 @@
     },
       h('div', { class: 'card-title' }, task.title),
       h('div', { class: 'card-meta' },
+        window.KanzoPriority.labelOf(task.priority) && h('span', {
+          class: 'prio prio-' + task.priority, title: 'Priority ' + window.KanzoPriority.labelOf(task.priority),
+        }, window.KanzoPriority.labelOf(task.priority)),
         h('span', { class: 'id' }, '#' + task.id),
         task.comments > 0 && h('span', {}, task.comments + (task.comments === 1 ? ' comment' : ' comments')),
         ...task.tags.map((t) => h('span', { class: 'tag' }, t)),
@@ -555,6 +564,12 @@
           class: 'chip', 'aria-label': 'Status', title: 'Move to another column',
           onchange: (e) => post({ type: 'move', id: t.id, status: e.target.value }),
         }, state.board.statuses.map((st) => h('option', { value: st, selected: st === t.status }, st))),
+        h('select', {
+          class: 'chip', 'aria-label': 'Priority', title: 'Priority',
+          onchange: (e) => post({ type: 'update', id: t.id, priority: e.target.value }),
+        },
+          h('option', { value: '', selected: !window.KanzoPriority.labelOf(t.priority) }, 'No priority'),
+          window.KanzoPriority.LABELS.map((l) => h('option', { value: l, selected: l === window.KanzoPriority.labelOf(t.priority) }, l))),
         h('span', { class: 'id' }, '#' + t.id),
         h('span', { class: 'spacer' }),
         h('button', { class: 'icon-btn', title: 'Close (Esc)', 'aria-label': 'Close', onclick: requestClose }, '×'),

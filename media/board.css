@@ -309,6 +309,13 @@ button, input, textarea { font: inherit; color: inherit; }
   background: color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
   border-radius: 8px; padding: 0 7px; font-size: 0.95em;
 }
+.prio {
+  border-radius: 8px; padding: 0 6px; font-size: 0.85em; font-weight: 600;
+  color: var(--vscode-badge-foreground); background: var(--vscode-badge-background);
+}
+.prio-0 { color: #fff; background: var(--vscode-errorForeground, #c0392b); }
+.prio-1 { color: #1a1a1a; background: var(--vscode-editorWarning-foreground, #d9a441); }
+.prio-3 { color: var(--vscode-descriptionForeground); background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent); }
 .card.selected {
   background: var(--vscode-list-inactiveSelectionBackground, var(--vscode-list-hoverBackground, var(--card-bg)));
   box-shadow: inset 3px 0 0 var(--accent);
