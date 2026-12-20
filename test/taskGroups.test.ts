@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '../src/api/types';
-import { groupByStatus, planDrop, statusColorId, statusIcon, statusLabel, viewStateOf } from '../src/views/taskGroups';
+import { groupByStatus, planDrop, statusColorId, statusIcon, statusLabel, todoBadge, viewStateOf } from '../src/views/taskGroups';
 
 const t = (id: number, status: string, position: number) => ({ id, status, position, title: `t${id}` }) as Task;
 
@@ -75,5 +75,16 @@ describe('statusColorId', () => {
     expect(statusColorId('backlog')).toBe('disabledForeground');
     expect(statusColorId('todo')).toBeUndefined();
     expect(statusColorId('blocked')).toBeUndefined();
+  });
+});
+
+describe('todoBadge', () => {
+  it('counts only the To do column', () => {
+    const tasks = [t(1, 'todo', 1), t(2, 'todo', 2), t(3, 'doing', 3), t(4, 'done', 4), t(5, 'backlog', 5)];
+    expect(todoBadge(tasks, 'api')).toEqual({ value: 2, tooltip: '2 to do in api' });
+  });
+  it('shows no badge when nothing is in To do', () => {
+    expect(todoBadge([t(1, 'doing', 1)], 'api')).toBeUndefined();
+    expect(todoBadge([], 'api')).toBeUndefined();
   });
 });

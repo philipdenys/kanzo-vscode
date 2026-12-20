@@ -110,6 +110,7 @@ export class BoardPanel {
         await config.update('pollIntervalMs', v.pollIntervalMs, vscode.ConfigurationTarget.Global);
         await config.update('todoCodeLens', v.todoCodeLens, vscode.ConfigurationTarget.Global);
         await config.update('notifyEscalations', v.notifyEscalations, vscode.ConfigurationTarget.Global);
+        await config.update('showTodoBadge', v.showTodoBadge, vscode.ConfigurationTarget.Global);
         // extension.ts watches these keys and applies a new URL or interval by itself.
         this.post({ type: 'settings', values: this.readSettings(), saved: true });
         return;
@@ -173,6 +174,7 @@ export class BoardPanel {
       pollIntervalMs: config.get<number>('pollIntervalMs', 2000),
       todoCodeLens: config.get<boolean>('todoCodeLens', true),
       notifyEscalations: config.get<boolean>('notifyEscalations', true),
+      showTodoBadge: config.get<boolean>('showTodoBadge', true),
     };
   }
 
