@@ -65,4 +65,25 @@ describe('parseWebviewMessage', () => {
       expect(parseWebviewMessage(bad)).toBeUndefined();
     }
   });
+
+  it('accepts the card detail fields on update', () => {
+    expect(parseWebviewMessage({ type: 'update', id: 3, tags: ['a', 'b'], url: 'https://x.y/1', human: true, waitsOn: ['4', 'api#5'] })).toEqual({
+      type: 'update', id: 3, tags: ['a', 'b'], url: 'https://x.y/1', human: true, waitsOn: ['4', 'api#5'],
+    });
+    expect(parseWebviewMessage({ type: 'update', id: 3, tags: [], url: '', waitsOn: [] })).toMatchObject({ tags: [], url: '', waitsOn: [] });
+  });
+
+  it('rejects bad detail fields', () => {
+    for (const bad of [
+      { type: 'update', id: 3, tags: 'a,b' },
+      { type: 'update', id: 3, tags: ['a,b'] },
+      { type: 'update', id: 3, tags: [' '] },
+      { type: 'update', id: 3, url: 'javascript:alert(1)' },
+      { type: 'update', id: 3, human: 'yes' },
+      { type: 'update', id: 3, waitsOn: [4] },
+      { type: 'update', id: 3, waitsOn: ['x'] },
+    ]) {
+      expect(parseWebviewMessage(bad)).toBeUndefined();
+    }
+  });
 });

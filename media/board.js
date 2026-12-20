@@ -310,9 +310,140 @@
     );
   }
 
+  /**
+   * Wires a text input to a dropdown list: find(query) gives items, row(item) their content,
+   * pick(item) runs on click or Enter. Keyboard: arrows, Enter, Escape (closes only the list).
+   */
+  function attachListbox(input, list, { find, row, pick, emptyText, onBackspace, onComma }) {
+    let results = [];
+    let active = 0;
+    const optId = (i) => list.id + '-opt-' + i;
+    const paint = () => {
+      list.replaceChildren(...results.map((item, i) => h('li', {
+        role: 'option', id: optId(i), class: i === active ? 'pick-opt active' : 'pick-opt', 'aria-selected': i === active ? 'true' : 'false',
+        // mousedown, not click: the input's blur would hide the list before a click lands.
+        onmousedown: (e) => { e.preventDefault(); pick(item); },
+      }, row(item))));
+      if (results.length === 0) list.replaceChildren(h('li', { class: 'pick-empty' }, emptyText));
+      list.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      if (results.length) input.setAttribute('aria-activedescendant', optId(active)); else input.removeAttribute('aria-activedescendant');
+    };
+    const hide = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); };
+    const search = () => { results = find(input.value); active = 0; paint(); };
+    input.addEventListener('input', () => {
+      if (onComma && input.value.includes(',')) { onComma(input.value); return; }
+      search();
+    });
+    input.addEventListener('focus', search);
+    input.addEventListener('blur', hide);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (list.hidden) return search();
+        if (results.length) active = (active + (e.key === 'ArrowDown' ? 1 : results.length - 1)) % results.length;
+        paint();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (!list.hidden && results[active]) pick(results[active]);
+      } else if (e.key === 'Escape' && !list.hidden) {
+        e.stopPropagation(); // close the list, not the whole drawer
+        hide();
+      } else if (e.key === 'Backspace' && !input.value && onBackspace) {
+        onBackspace();
+      }
+    });
+    return { hide };
+  }
+
+  /** "Waits on": the chosen tasks as pills (coloured by the blocker's status), plus a search box over this board. */
+  function waitsPicker(t, detail) {
+    const F = window.KanzoFields;
+    const waits = detail.waits_on || [];
+    const refs = waits.map((w) => F.refOf(w, t.project));
+    const save = (list) => post({ type: 'update', id: t.id, waitsOn: list });
+    const taken = waits.filter((w) => !w.project || w.project === t.project).map((w) => w.id).concat([t.id]);
+
+    const list = h('ul', { id: 'f-waits-list', class: 'pick-list', role: 'listbox', 'aria-label': 'Matching tasks', hidden: true });
+    const input = h('input', {
+      id: 'f-waits', class: 'pick-input', type: 'text', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'f-waits-list',
+      'aria-autocomplete': 'list', 'data-field': 'waits', placeholder: waits.length ? 'Add another…' : 'Search by title, description or #id', autocomplete: 'off',
+    });
+    attachListbox(input, list, {
+      find: (q) => F.searchTasks(state.board.tasks, q, taken, 8),
+      row: (task) => [h('span', { class: 'pill-id' }, '#' + task.id), ' ', h('span', { class: 'pick-title' }, F.excerpt(task.title, 70)),
+        h('span', { class: 'pick-status', 'data-status': task.status }, task.status)],
+      pick: (task) => { input.value = ''; save(refs.concat([String(task.id)])); },
+      emptyText: 'No matching tasks',
+      onBackspace: () => { if (refs.length) save(refs.slice(0, -1)); },
+    });
+
+    const pills = waits.map((w, i) => h('span', { class: 'pill', 'data-status': w.status, title: '#' + w.id + ' ' + w.title + ' (' + w.status + ')' },
+      h('span', { class: 'pill-id' }, (w.project && w.project !== t.project ? w.project + '#' : '#') + w.id),
+      ' ', F.excerpt(w.title, 28),
+      h('button', {
+        type: 'button', class: 'pill-x', 'aria-label': 'Stop waiting on #' + w.id + ' ' + w.title,
+        onclick: () => save(refs.filter((_, k) => k !== i)),
+      }, '\u00d7')));
+    return h('div', { class: 'setting' },
+      h('label', { for: 'f-waits' }, 'Waits on'),
+      h('div', { class: 'pick' }, pills, input, list),
+      h('div', { class: 'hint' }, 'Tasks this one cannot start before. Search this board by title, description or #id. The colour is the status of the task waited on.'));
+  }
+
+  /** A coloured tag pill. The hue comes from the name, so a tag looks the same on every card. */
+  function tagPill(tag, extra) {
+    const el = h('span', { class: 'tag', title: tag }, tag, extra);
+    el.style.setProperty('--hue', String(window.KanzoFields.tagHue(tag)));
+    return el;
+  }
+
+  /** "Tags": pills with a ×, plus an input. Enter or comma adds what was typed; the list suggests tags used on this board. */
+  function tagsPicker(t) {
+    const F = window.KanzoFields;
+    const tags = t.tags || [];
+    const save = (list) => post({ type: 'update', id: t.id, tags: list });
+    const add = (text) => {
+      const next = tags.concat(F.parseTags(text).filter((g) => !tags.some((x) => x.toLowerCase() === g.toLowerCase())));
+      input.value = '';
+      if (next.length !== tags.length) save(next); else list.hidden = true;
+    };
+    const list = h('ul', { id: 'f-tags-list', class: 'pick-list', role: 'listbox', 'aria-label': 'Tag suggestions', hidden: true });
+    const input = h('input', {
+      id: 'f-tags', class: 'pick-input', type: 'text', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'f-tags-list',
+      'aria-autocomplete': 'list', 'data-field': 'tags', placeholder: tags.length ? 'Add a tag…' : 'bug, ui', autocomplete: 'off', maxlength: 60,
+    });
+    attachListbox(input, list, {
+      find: (q) => {
+        const typed = q.trim();
+        const have = tags.map((g) => g.toLowerCase());
+        const known = F.boardTags(state.board.tasks).filter((g) => !have.includes(g.toLowerCase()) && g.toLowerCase().includes(typed.toLowerCase()));
+        const create = typed && !known.some((g) => g.toLowerCase() === typed.toLowerCase()) && !have.includes(typed.toLowerCase()) ? [{ tag: typed, create: true }] : [];
+        return create.concat(known.slice(0, 8).map((g) => ({ tag: g })));
+      },
+      row: (item) => [item.create ? h('span', { class: 'pick-new' }, 'Add') : null, ' ', tagPill(item.tag)],
+      pick: (item) => add(item.tag),
+      emptyText: 'Type a tag, then press Enter',
+      onBackspace: () => { if (tags.length) save(tags.slice(0, -1)); },
+      onComma: (value) => add(value),
+    });
+    const pills = tags.map((g, i) => tagPill(g, h('button', {
+      type: 'button', class: 'pill-x', 'aria-label': 'Remove tag ' + g, onclick: () => save(tags.filter((_, k) => k !== i)),
+    }, '\u00d7')));
+    return h('div', { class: 'setting' },
+      h('label', { for: 'f-tags' }, 'Tags'),
+      h('div', { class: 'pick' }, pills, input, list),
+      h('div', { class: 'hint' }, 'Press Enter or comma to add. Pick a suggestion to reuse a tag from this board.'));
+  }
+
+  /** Waits on an unfinished task (the server lists these ids with the board). */
+  function isWaiting(id) {
+    return state.kind === 'ready' && Array.isArray(state.waiting) && state.waiting.includes(id);
+  }
+
   function card(task) {
     return h('article', {
-      class: task.id === openId ? 'card selected' : 'card',
+      class: 'card' + (task.id === openId ? ' selected' : '') + (isWaiting(task.id) ? ' waiting' : ''),
       role: 'button', tabindex: task.id === tabStopId ? 0 : -1, draggable: 'true', 'data-id': task.id,
       onclick: () => openTask(task.id),
       onfocus: (e) => setTabStop(e.currentTarget),
@@ -334,8 +465,10 @@
           class: 'prio prio-' + task.priority, title: 'Priority ' + window.KanzoPriority.labelOf(task.priority),
         }, window.KanzoPriority.labelOf(task.priority)),
         h('span', { class: 'id' }, '#' + task.id),
+        task.human && h('span', { class: 'flag', title: 'Needs a human' }, 'human'),
+        isWaiting(task.id) && h('span', { class: 'flag', title: 'Waiting on another task' }, 'waiting'),
         task.comments > 0 && h('span', {}, task.comments + (task.comments === 1 ? ' comment' : ' comments')),
-        ...task.tags.map((t) => h('span', { class: 'tag' }, t)),
+        ...task.tags.map((g) => tagPill(g)),
       ),
     );
   }
@@ -594,6 +727,25 @@
         h('button', { id: 'b-save', class: 'btn primary', hidden: !dirty, onclick: saveTask }, 'Save'),
         h('span', { id: 's-saved', class: 'saved-note', hidden: dirty || !savedNote }, '✓ Saved'),
       ),
+      h('h2', { class: 'section-title' }, 'Details'),
+      tagsPicker(t),
+      h('div', { class: 'setting' },
+        h('label', { for: 'f-url' }, 'Link'),
+        h('input', {
+          id: 'f-url', class: 'field', type: 'text', 'data-field': 'url', value: t.url || '', placeholder: 'https://github.com/…/pull/12',
+          onchange: (e) => {
+            const v = e.target.value.trim();
+            if (v && !/^https?:\/\//i.test(v)) return showError('The link must start with http:// or https://');
+            post({ type: 'update', id: t.id, url: v });
+          },
+        }),
+        h('div', { class: 'hint' }, 'A pull request or any page about this task.')),
+      h('div', { class: 'setting' },
+        h('label', { class: 'check' },
+          h('input', { type: 'checkbox', 'data-field': 'human', checked: !!t.human, onchange: (e) => post({ type: 'update', id: t.id, human: e.target.checked }) }),
+          ' Needs a human'),
+        h('div', { class: 'hint' }, 'Marks work an agent should leave to you.')),
+      waitsPicker(t, detail),
       h('h2', { class: 'section-title' }, 'Images (' + (detail.images || []).length + ')'),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', onclick: pickImages }, 'Add image…'),

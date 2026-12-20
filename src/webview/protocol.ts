@@ -14,7 +14,7 @@ export type WebviewMessage =
   | { type: 'saveSettings'; values: unknown }
   | { type: 'copyCommand'; which: 'install' | 'start' }
   | { type: 'create'; title: string; status: Status }
-  | { type: 'update'; id: number; title?: string; description?: string; priority?: PriorityLabel | '' }
+  | { type: 'update'; id: number; title?: string; description?: string; priority?: PriorityLabel | ''; tags?: string[]; url?: string; human?: boolean; waitsOn?: string[] }
   | { type: 'move'; id: number; status: Status; before?: number }
   | { type: 'comment'; id: number; body: string }
   | { type: 'addImage'; id: number; mime: ImageMime; data: string }
@@ -66,6 +66,22 @@ export function parseWebviewMessage(raw: unknown): WebviewMessage | undefined {
       if (m.priority !== undefined) {
         if (m.priority !== '' && !PRIORITY_LABELS.includes(m.priority as PriorityLabel)) return undefined;
         out.priority = m.priority as PriorityLabel | '';
+      }
+      if (m.tags !== undefined) {
+        if (!Array.isArray(m.tags) || m.tags.length > 50 || !m.tags.every((t) => isText(t, 60) && t.trim() && !t.includes(','))) return undefined;
+        out.tags = m.tags as string[];
+      }
+      if (m.url !== undefined) {
+        if (!isText(m.url, 2000) || (m.url !== '' && !/^https?:\/\//i.test(m.url))) return undefined;
+        out.url = m.url;
+      }
+      if (m.human !== undefined) {
+        if (typeof m.human !== 'boolean') return undefined;
+        out.human = m.human;
+      }
+      if (m.waitsOn !== undefined) {
+        if (!Array.isArray(m.waitsOn) || m.waitsOn.length > 50 || !m.waitsOn.every((r) => typeof r === 'string' && /^([A-Za-z0-9._-]+#)?\d+$/.test(r))) return undefined;
+        out.waitsOn = m.waitsOn as string[];
       }
       return out;
     }
